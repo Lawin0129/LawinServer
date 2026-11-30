@@ -9,27 +9,17 @@ express.use(Express.urlencoded({ extended: true }));
 express.use(Express.static('public'));
 express.use(cookieParser());
 
-express.use(require("./structure/party.js"));
-express.use(require("./structure/discovery.js"))
-express.use(require("./structure/privacy.js"));
-express.use(require("./structure/timeline.js"));
-express.use(require("./structure/user.js"));
-express.use(require("./structure/contentpages.js"));
-express.use(require("./structure/friends.js"));
-express.use(require("./structure/main.js"));
-express.use(require("./structure/storefront.js"));
-express.use(require("./structure/version.js"));
-express.use(require("./structure/lightswitch.js"));
-express.use(require("./structure/affiliate.js"));
-express.use(require("./structure/matchmaking.js"));
-express.use(require("./structure/cloudstorage.js"));
-express.use(require("./structure/mcp.js"));
+fs.readdirSync(path.join(__dirname, "src", "routes")).forEach((fileName) => {
+    if (fileName.endsWith(".js")) {
+        express.use(require(`./src/routes/${fileName}`));
+    }
+});
 
 const port = process.env.PORT || 3551;
 express.listen(port, () => {
     console.log("LawinServer started listening on port", port);
 
-    require("./structure/xmpp.js");
+    require("./src/xmpp/xmpp");
 }).on("error", (err) => {
     if (err.code == "EADDRINUSE") console.log(`\x1b[31mERROR\x1b[0m: Port ${port} is already in use!`);
     else throw err;
