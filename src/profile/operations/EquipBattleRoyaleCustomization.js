@@ -1,4 +1,4 @@
-const fs = require("fs");
+const Profile = require("../wrappers/profile");
 
 // Equip BR Locker 1
 module.exports = async (req, profile) => {
@@ -12,7 +12,7 @@ module.exports = async (req, profile) => {
     } catch (err) {}
 
     // do not change any of these or you will end up breaking it
-    var ApplyProfileChanges = [];
+    const profileHandler = new Profile(profile);
     var StatChanged = false;
     var VariantChanged = false;
 
@@ -92,28 +92,16 @@ module.exports = async (req, profile) => {
             Category += "s"
         }
 
-        profile.rvn += 1;
-        profile.commandRevision += 1;
-
-        ApplyProfileChanges.push({
-            "changeType": "statModified",
-            "name": Category,
-            "value": profile.stats.attributes[Category]
-        })
+        profileHandler.changeStat(Category, profile.stats.attributes[Category]);
 
         if (VariantChanged == true) {
-            ApplyProfileChanges.push({
-                "changeType": "itemAttrChanged",
-                "itemId": req.body.itemToSlot,
-                "attributeName": "variants",
-                "attributeValue": profile.items[req.body.itemToSlot].attributes.variants
-            })
+            profileHandler.changeItemAttribute(req.body.itemToSlot, "variants", profile.items[req.body.itemToSlot].attributes.variants);
         }
-        fs.writeFileSync("./profiles/athena.json", JSON.stringify(profile, null, 2));
+        profileHandler.saveProfile("./profiles/athena.json");
     }
 
     return {
-        profileChanges: ApplyProfileChanges
+        profileChanges: profileHandler.profileChanges
     };
 };
 

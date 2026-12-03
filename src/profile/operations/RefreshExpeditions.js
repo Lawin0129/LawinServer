@@ -1,12 +1,11 @@
-const fs = require("fs");
-const functions = require("../../utils/functions");
+const Profile = require("../wrappers/profile");
 
 // Refresh expeditions STW
 module.exports = async (req, profile) => {
     var expeditionData = require("./../../../responses/Campaign/expeditionData.json");
 
     // do not change any of these or you will end up breaking it
-    var ApplyProfileChanges = [];
+    const profileHandler = new Profile(profile);
     var StatChanged = false;
 
     var ExpeditionSlots = [];
@@ -27,12 +26,7 @@ module.exports = async (req, profile) => {
         if (profile.items[key].templateId.toLowerCase().startsWith("expedition:")) {
             var expiration_end_time = new Date(profile.items[key].attributes.expedition_expiration_end_time).toISOString();
             if (date > expiration_end_time && !profile.items[key].attributes.hasOwnProperty("expedition_start_time")) {
-                delete profile.items[key];
-
-                ApplyProfileChanges.push({
-                    "changeType": "itemRemoved",
-                    "itemId": key
-                })
+                profileHandler.removeItem(key);
 
                 StatChanged = true;
             } else { // If the expedition is still active, remove its slot from ExpeditionSlots list so the server doesn't make a new one for it.
@@ -57,7 +51,6 @@ module.exports = async (req, profile) => {
         }
 
         var randomNumber = Math.floor(Math.random() * ExpeditionsToChoose.length);
-        var ID = functions.MakeID();
         var templateId = ExpeditionsToChoose[randomNumber];
 
         var endDate = new Date(date);
@@ -85,24 +78,15 @@ module.exports = async (req, profile) => {
             }
         }
 
-        profile.items[ID] = Item;
-
-        ApplyProfileChanges.push({
-            "changeType": "itemAdded",
-            "itemId": ID,
-            "item": Item
-        })
+        profileHandler.addItem(Item);
         StatChanged = true;
     }
 
     if (StatChanged == true) {
-        profile.rvn += 1;
-        profile.commandRevision += 1;
-
-        fs.writeFileSync(`./profiles/${req.query.profileId || "campaign"}.json`, JSON.stringify(profile, null, 2));
+        profileHandler.saveProfile(`./profiles/${req.query.profileId || "campaign"}.json`);
     }
 
     return {
-        profileChanges: ApplyProfileChanges
+        profileChanges: profileHandler.profileChanges
     };
 };

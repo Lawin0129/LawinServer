@@ -1,38 +1,23 @@
-const fs = require("fs");
+const Profile = require("../wrappers/profile");
 
 // Set BR Banner 1
 module.exports = async (req, profile) => {
     // do not change any of these or you will end up breaking it
-    var ApplyProfileChanges = [];
+    const profileHandler = new Profile(profile);
     var StatChanged = false;
 
     if (req.body.homebaseBannerIconId && req.body.homebaseBannerColorId) {
-        profile.stats.attributes.banner_icon = req.body.homebaseBannerIconId;
-        profile.stats.attributes.banner_color = req.body.homebaseBannerColorId;
+        profileHandler.changeStat("banner_icon", req.body.homebaseBannerIconId);
+        profileHandler.changeStat("banner_color", req.body.homebaseBannerColorId);
         StatChanged = true;
     }
 
     if (StatChanged == true) {
-        profile.rvn += 1;
-        profile.commandRevision += 1;
-
-        ApplyProfileChanges.push({
-            "changeType": "statModified",
-            "name": "banner_icon",
-            "value": profile.stats.attributes.banner_icon
-        })
-
-        ApplyProfileChanges.push({
-            "changeType": "statModified",
-            "name": "banner_color",
-            "value": profile.stats.attributes.banner_color
-        })
-
-        fs.writeFileSync("./profiles/athena.json", JSON.stringify(profile, null, 2));
+        profileHandler.saveProfile("./profiles/athena.json");
     }
 
     return {
-        profileChanges: ApplyProfileChanges
+        profileChanges: profileHandler.profileChanges
     };
 };
 

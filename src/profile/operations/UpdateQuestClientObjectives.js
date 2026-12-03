@@ -1,9 +1,9 @@
-const fs = require("fs");
+const Profile = require("../wrappers/profile");
 
 // Update quest client objectives
 module.exports = async (req, profile) => {
     // do not change any of these or you will end up breaking it
-    var ApplyProfileChanges = [];
+    const profileHandler = new Profile(profile);
     var StatChanged = false;
 
     if (req.body.advance) {
@@ -22,15 +22,8 @@ module.exports = async (req, profile) => {
 
             for (var i = 0; i < QuestsToUpdate.length; i++) {
                 var bIncomplete = false;
-                
-                profile.items[QuestsToUpdate[i]].attributes[`completion_${req.body.advance[i].statName}`] = req.body.advance[i].count;
 
-                ApplyProfileChanges.push({
-                    "changeType": "itemAttrChanged",
-                    "itemId": QuestsToUpdate[i],
-                    "attributeName": `completion_${req.body.advance[i].statName}`,
-                    "attributeValue": req.body.advance[i].count
-                })
+                profileHandler.changeItemAttribute(QuestsToUpdate[i], `completion_${req.body.advance[i].statName}`, req.body.advance[i].count);
 
                 if (profile.items[QuestsToUpdate[i]].attributes.quest_state.toLowerCase() != "claimed") {
                     for (var x in profile.items[QuestsToUpdate[i]].attributes) {
@@ -40,16 +33,9 @@ module.exports = async (req, profile) => {
                             }
                         }
                     }
-    
+
                     if (bIncomplete == false) {
-                        profile.items[QuestsToUpdate[i]].attributes.quest_state = "Claimed";
-    
-                        ApplyProfileChanges.push({
-                            "changeType": "itemAttrChanged",
-                            "itemId": QuestsToUpdate[i],
-                            "attributeName": "quest_state",
-                            "attributeValue": profile.items[QuestsToUpdate[i]].attributes.quest_state
-                        })
+                        profileHandler.changeItemAttribute(QuestsToUpdate[i], "quest_state", "Claimed");
                     }
                 }
 
@@ -59,13 +45,10 @@ module.exports = async (req, profile) => {
     }
 
     if (StatChanged == true) {
-        profile.rvn += 1;
-        profile.commandRevision += 1;
-
-        fs.writeFileSync(`./profiles/${req.query.profileId || "campaign"}.json`, JSON.stringify(profile, null, 2));
+        profileHandler.saveProfile(`./profiles/${req.query.profileId || "campaign"}.json`);
     }
 
     return {
-        profileChanges: ApplyProfileChanges
+        profileChanges: profileHandler.profileChanges
     };
 };

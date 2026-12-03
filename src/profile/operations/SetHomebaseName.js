@@ -1,9 +1,9 @@
-const fs = require("fs");
+const Profile = require("../wrappers/profile");
 
 // Set Homebase Name STW
 module.exports = async (req, profile) => {
     // do not change any of these or you will end up breaking it
-    var ApplyProfileChanges = [];
+    const profileHandler = new Profile(profile);
     var StatChanged = false;
 
     if (req.body.homebaseName) {
@@ -11,11 +11,12 @@ module.exports = async (req, profile) => {
 
             case "profile0":
                 profile.stats.attributes.homebase.townName = req.body.homebaseName;
+                profileHandler.changeStat("homebase", profile.stats.attributes.homebase);
                 StatChanged = true;
                 break;
 
             case "common_public":
-                profile.stats.attributes.homebase_name = req.body.homebaseName;
+                profileHandler.changeStat("homebase_name", req.body.homebaseName);
                 StatChanged = true;
                 break;
 
@@ -23,29 +24,10 @@ module.exports = async (req, profile) => {
     }
 
     if (StatChanged == true) {
-        profile.rvn += 1;
-        profile.commandRevision += 1;
-
-        if (req.query.profileId == "profile0") {
-            ApplyProfileChanges.push({
-                "changeType": "statModified",
-                "name": "homebase",
-                "value": profile.stats.attributes.homebase
-            })
-        }
-
-        if (req.query.profileId == "common_public") {
-            ApplyProfileChanges.push({
-                "changeType": "statModified",
-                "name": "homebase_name",
-                "value": profile.stats.attributes.homebase_name
-            })
-        }
-
-        fs.writeFileSync(`./profiles/${req.query.profileId || "profile0"}.json`, JSON.stringify(profile, null, 2));
+        profileHandler.saveProfile(`./profiles/${req.query.profileId || "profile0"}.json`);
     }
 
     return {
-        profileChanges: ApplyProfileChanges
+        profileChanges: profileHandler.profileChanges
     };
 };

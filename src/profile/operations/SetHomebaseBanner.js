@@ -1,9 +1,9 @@
-const fs = require("fs");
+const Profile = require("../wrappers/profile");
 
 // Set STW banner
 module.exports = async (req, profile) => {
     // do not change any of these or you will end up breaking it
-    var ApplyProfileChanges = [];
+    const profileHandler = new Profile(profile);
     var StatChanged = false;
 
     if (req.body.homebaseBannerIconId && req.body.homebaseBannerColorId) {
@@ -12,12 +12,13 @@ module.exports = async (req, profile) => {
             case "profile0":
                 profile.stats.attributes.homebase.bannerIconId = req.body.homebaseBannerIconId;
                 profile.stats.attributes.homebase.bannerColorId = req.body.homebaseBannerColorId;
+                profileHandler.changeStat("homebase", profile.stats.attributes.homebase);
                 StatChanged = true;
                 break;
 
             case "common_public":
-                profile.stats.attributes.banner_icon = req.body.homebaseBannerIconId;
-                profile.stats.attributes.banner_color = req.body.homebaseBannerColorId;
+                profileHandler.changeStat("banner_icon", req.body.homebaseBannerIconId);
+                profileHandler.changeStat("banner_color", req.body.homebaseBannerColorId);
                 StatChanged = true;
                 break;
 
@@ -25,35 +26,10 @@ module.exports = async (req, profile) => {
     }
 
     if (StatChanged == true) {
-        profile.rvn += 1;
-        profile.commandRevision += 1;
-
-        if (req.query.profileId == "profile0") {
-            ApplyProfileChanges.push({
-                "changeType": "statModified",
-                "name": "homebase",
-                "value": profile.stats.attributes.homebase
-            })
-        }
-
-        if (req.query.profileId == "common_public") {
-            ApplyProfileChanges.push({
-                "changeType": "statModified",
-                "name": "banner_icon",
-                "value": profile.stats.attributes.banner_icon
-            })
-
-            ApplyProfileChanges.push({
-                "changeType": "statModified",
-                "name": "banner_color",
-                "value": profile.stats.attributes.banner_color
-            })
-        }
-
-        fs.writeFileSync(`./profiles/${req.query.profileId || "profile0"}.json`, JSON.stringify(profile, null, 2));
+        profileHandler.saveProfile(`./profiles/${req.query.profileId || "profile0"}.json`);
     }
 
     return {
-        profileChanges: ApplyProfileChanges
+        profileChanges: profileHandler.profileChanges
     };
 };

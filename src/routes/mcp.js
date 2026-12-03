@@ -3,6 +3,7 @@ const express = Express.Router();
 const fs = require("fs");
 const path = require("path");
 const functions = require("./../utils/functions");
+const Profile = require("./../profile/wrappers/profile");
 
 express.use((req, res, next) => {
     if (req.originalUrl.toLowerCase().startsWith("/fortnite/api/game/v2/profile/")) {
@@ -49,10 +50,11 @@ fs.readdirSync(path.join(__dirname, "..", "profile", "operations")).forEach((fil
 // Get BR Locker 4
 express.get("/api/locker/v3/:deploymentId/account/:accountId/items", async (req, res) => {
     const profile = require("./../../profiles/athena.json");
+    const profileHandler = new Profile(profile);
     var StatChanged = false;
 
     if (!profile.stats.attributes.hasOwnProperty("loadout_presets")) {
-        profile.stats.attributes.loadout_presets = {};
+        profileHandler.changeStat("loadout_presets", {});
 
         StatChanged = true;
     }
@@ -103,10 +105,7 @@ express.get("/api/locker/v3/:deploymentId/account/:accountId/items", async (req,
     }
 
     if (StatChanged == true) {
-        profile.rvn += 1;
-        profile.commandRevision += 1;
-
-        fs.writeFileSync("./profiles/athena.json", JSON.stringify(profile, null, 2));
+        profileHandler.saveProfile("./profiles/athena.json");
     }
 
     res.json(response)
@@ -116,6 +115,7 @@ express.get("/api/locker/v3/:deploymentId/account/:accountId/items", async (req,
 // Set BR Locker 4
 express.put("/api/locker/v3/:deploymentId/loadout/:loadoutType/account/:accountId/active-loadout", async (req, res) => {
     const profile = require("./../../profiles/athena.json");
+    const profileHandler = new Profile(profile);
     var StatChanged = false;
 
     var date = new Date().toISOString();
@@ -160,23 +160,23 @@ express.put("/api/locker/v3/:deploymentId/loadout/:loadoutType/account/:accountI
     }
 
     if (!profile.stats.attributes.hasOwnProperty("loadout_presets")) {
-        profile.stats.attributes.loadout_presets = {};
+        profileHandler.changeStat("loadout_presets", {});
 
         StatChanged = true;
     }
 
     if (!profile.stats.attributes.loadout_presets.hasOwnProperty(req.body.loadoutType)) {
-        const NewLoadoutID = functions.MakeID();
-
-        profile.items[NewLoadoutID] = {
+        const NewLoadoutID = profileHandler.addItem({
             "templateId": req.body.loadoutType,
             "attributes": {},
             "quantity": 1
-        }
+        }).newItemId;
 
         profile.stats.attributes.loadout_presets[req.body.loadoutType] = {
             [req.body.presetIndex]: NewLoadoutID
         };
+
+        profileHandler.changeStat("loadout_presets", profile.stats.attributes.loadout_presets);
 
         StatChanged = true;
     }
@@ -186,6 +186,7 @@ express.put("/api/locker/v3/:deploymentId/loadout/:loadoutType/account/:accountI
     try {
         LoadoutGUID = profile.stats.attributes.loadout_presets[req.body.loadoutType][req.body.presetIndex];
         profile.items[LoadoutGUID].attributes = loadoutData;
+        profileHandler.changeItemAttribute(LoadoutGUID, "slots", loadoutData.slots);
 
         StatChanged = true;
         
@@ -214,6 +215,8 @@ express.put("/api/locker/v3/:deploymentId/loadout/:loadoutType/account/:accountI
                             })
                         }
                     }
+
+                    profileHandler.changeItemAttribute(item, "variants", profile.items[item].attributes.variants);
             
                     StatChanged = true;
                 }
@@ -222,10 +225,7 @@ express.put("/api/locker/v3/:deploymentId/loadout/:loadoutType/account/:accountI
     }
 
     if (StatChanged == true) {
-        profile.rvn += 1;
-        profile.commandRevision += 1;
-
-        fs.writeFileSync("./profiles/athena.json", JSON.stringify(profile, null, 2));
+        profileHandler.saveProfile("./profiles/athena.json");
     }
 
     res.json(response)
@@ -235,10 +235,11 @@ express.put("/api/locker/v3/:deploymentId/loadout/:loadoutType/account/:accountI
 // Get BR Locker 5
 express.get("/api/locker/v4/:deploymentId/account/:accountId/items", async (req, res) => {
     const profile = require("./../../profiles/athena.json");
+    const profileHandler = new Profile(profile);
     var StatChanged = false;
 
     if (!profile.stats.attributes.hasOwnProperty("loadout_presets")) {
-        profile.stats.attributes.loadout_presets = {};
+        profileHandler.changeStat("loadout_presets", {});
 
         StatChanged = true;
     }
@@ -303,10 +304,7 @@ express.get("/api/locker/v4/:deploymentId/account/:accountId/items", async (req,
     }
 
     if (StatChanged == true) {
-        profile.rvn += 1;
-        profile.commandRevision += 1;
-
-        fs.writeFileSync("./profiles/athena.json", JSON.stringify(profile, null, 2));
+        profileHandler.saveProfile("./profiles/athena.json");
     }
 
     res.json(response)
@@ -316,12 +314,13 @@ express.get("/api/locker/v4/:deploymentId/account/:accountId/items", async (req,
 // Set BR Locker 5
 express.put("/api/locker/v4/:deploymentId/account/:accountId/active-loadout-group", async (req, res) => {
     const profile = require("./../../profiles/athena.json");
+    const profileHandler = new Profile(profile);
     var StatChanged = false;
 
     var date = new Date().toISOString();
 
     if (!profile.stats.attributes.hasOwnProperty("loadout_presets")) {
-        profile.stats.attributes.loadout_presets = {};
+        profileHandler.changeStat("loadout_presets", {});
 
         StatChanged = true;
     }
@@ -358,17 +357,17 @@ express.put("/api/locker/v4/:deploymentId/account/:accountId/active-loadout-grou
         }
     
         if (!profile.stats.attributes.loadout_presets.hasOwnProperty(loadoutType)) {
-            const NewLoadoutID = functions.MakeID();
-    
-            profile.items[NewLoadoutID] = {
+            const NewLoadoutID = profileHandler.addItem({
                 "templateId": loadoutType,
                 "attributes": {},
                 "quantity": 1
-            }
+            }).newItemId;
     
             profile.stats.attributes.loadout_presets[loadoutType] = {
                 "0": NewLoadoutID
             };
+    
+            profileHandler.changeStat("loadout_presets", profile.stats.attributes.loadout_presets);
     
             StatChanged = true;
         }
@@ -378,6 +377,7 @@ express.put("/api/locker/v4/:deploymentId/account/:accountId/active-loadout-grou
         try {
             LoadoutGUID = profile.stats.attributes.loadout_presets[loadoutType]["0"];
             profile.items[LoadoutGUID].attributes = loadoutData;
+            profileHandler.changeItemAttribute(LoadoutGUID, "slots", loadoutData.slots);
     
             StatChanged = true;
             
@@ -406,6 +406,8 @@ express.put("/api/locker/v4/:deploymentId/account/:accountId/active-loadout-grou
                                 })
                             }
                         }
+
+                        profileHandler.changeItemAttribute(item, "variants", profile.items[item].attributes.variants);
                 
                         StatChanged = true;
                     }
@@ -425,10 +427,7 @@ express.put("/api/locker/v4/:deploymentId/account/:accountId/active-loadout-grou
     }
 
     if (StatChanged == true) {
-        profile.rvn += 1;
-        profile.commandRevision += 1;
-
-        fs.writeFileSync("./profiles/athena.json", JSON.stringify(profile, null, 2));
+        profileHandler.saveProfile("./profiles/athena.json");
     }
 
     res.json(response)
@@ -438,6 +437,7 @@ express.put("/api/locker/v4/:deploymentId/account/:accountId/active-loadout-grou
 // Set immutable item attributes (e.g. sidekicks)
 express.post("/api/locker/v4/:deploymentId/account/:accountId/lock-in-immutable-item/:cosmeticItemId", async (req, res) => {
     const profile = require("./../../profiles/athena.json");
+    const profileHandler = new Profile(profile);
     var StatChanged = false;
 
     var itemGuid = req.params.cosmeticItemId.split(":")[2] || "";
@@ -453,16 +453,16 @@ express.post("/api/locker/v4/:deploymentId/account/:accountId/lock-in-immutable-
                 "owned": []
             })
         }
-        profile.items[itemGuid].attributes.locked_in = true;
+        if (profile.items[itemGuid].attributes.hasOwnProperty("variants")) {
+            profileHandler.changeItemAttribute(itemGuid, "variants", profile.items[itemGuid].attributes.variants);
+        }
+        profileHandler.changeItemAttribute(itemGuid, "locked_in", true);
 
         StatChanged = true;
     }
 
     if (StatChanged == true) {
-        profile.rvn += 1;
-        profile.commandRevision += 1;
-
-        fs.writeFileSync("./profiles/athena.json", JSON.stringify(profile, null, 2));
+        profileHandler.saveProfile("./profiles/athena.json");
     }
 
     res.status(204);
@@ -472,6 +472,7 @@ express.post("/api/locker/v4/:deploymentId/account/:accountId/lock-in-immutable-
 // Set companion name
 express.patch("/api/locker/v4/:deploymentId/account/:accountId/companion-name", async (req, res) => {
     const profile = require("./../../profiles/athena.json");
+    const profileHandler = new Profile(profile);
     var StatChanged = false;
 
     if (req.body.cosmeticItemId && req.body.companionName) {
@@ -481,15 +482,13 @@ express.patch("/api/locker/v4/:deploymentId/account/:accountId/companion-name", 
             "active": req.body.companionName,
             "owned": []
         })
+        profileHandler.changeItemAttribute(itemGuid, "variants", profile.items[itemGuid].attributes.variants);
 
         StatChanged = true;
     }
 
     if (StatChanged == true) {
-        profile.rvn += 1;
-        profile.commandRevision += 1;
-
-        fs.writeFileSync("./profiles/athena.json", JSON.stringify(profile, null, 2));
+        profileHandler.saveProfile("./profiles/athena.json");
     }
 
     res.status(204);

@@ -1,9 +1,9 @@
-const fs = require("fs");
+const Profile = require("../wrappers/profile");
 
 // Unassign all squads STW
 module.exports = async (req, profile) => {
     // do not change any of these or you will end up breaking it
-    var ApplyProfileChanges = [];
+    const profileHandler = new Profile(profile);
     var StatChanged = false;
 
     if (req.body.squadIds) {
@@ -13,14 +13,7 @@ module.exports = async (req, profile) => {
             for (var key in profile.items) {
                 if (profile.items[key].attributes.hasOwnProperty('squad_id')) {
                     if (profile.items[key].attributes.squad_id.toLowerCase() == id.toLowerCase()) {
-                        profile.items[key].attributes.squad_id = "";
-
-                        ApplyProfileChanges.push({
-                            "changeType": "itemAttrChanged",
-                            "itemId": key,
-                            "attributeName": "squad_id",
-                            "attributeValue": profile.items[key].attributes.squad_id
-                        })
+                        profileHandler.changeItemAttribute(key, "squad_id", "");
                     }
                 }
             }
@@ -30,13 +23,10 @@ module.exports = async (req, profile) => {
     }
 
     if (StatChanged == true) {
-        profile.rvn += 1;
-        profile.commandRevision += 1;
-
-        fs.writeFileSync(`./profiles/${req.query.profileId || "campaign"}.json`, JSON.stringify(profile, null, 2));
+        profileHandler.saveProfile(`./profiles/${req.query.profileId || "campaign"}.json`);
     }
 
     return {
-        profileChanges: ApplyProfileChanges
+        profileChanges: profileHandler.profileChanges
     };
 };

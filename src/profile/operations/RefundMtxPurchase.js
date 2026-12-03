@@ -1,11 +1,12 @@
-const fs = require("fs");
+const Profile = require("../wrappers/profile");
 
 // Refund V-Bucks purchase
 module.exports = async (req, profile) => {
     const ItemProfile = require("./../../../profiles/athena.json");
 
     // do not change any of these or you will end up breaking it
-    var ApplyProfileChanges = [];
+    const profileHandler = new Profile(profile);
+    const itemProfileHandler = new Profile(ItemProfile);
     var MultiUpdate = [];
     var StatChanged = false;
 
@@ -34,14 +35,8 @@ module.exports = async (req, profile) => {
                 for (var key in profile.items) {
                     if (profile.items[key].templateId.toLowerCase().startsWith("currency:mtx")) {
                         if (profile.items[key].attributes.platform.toLowerCase() == profile.stats.attributes.current_mtx_platform.toLowerCase() || profile.items[key].attributes.platform.toLowerCase() == "shared") {
-                            profile.items[key].quantity += profile.stats.attributes.mtx_purchase_history.purchases[i].totalMtxPaid;
-        
-                            ApplyProfileChanges.push({
-                                "changeType": "itemQuantityChanged",
-                                "itemId": key,
-                                "quantity": profile.items[key].quantity
-                            })
-        
+                            profileHandler.changeItemQuantity(key, profile.items[key].quantity + profile.stats.attributes.mtx_purchase_history.purchases[i].totalMtxPaid);
+
                             break;
                         }
                     }
@@ -51,40 +46,26 @@ module.exports = async (req, profile) => {
 
         for (var i in ItemGuids) {
 			try {
-				delete ItemProfile.items[ItemGuids[i]]
-
-				MultiUpdate[0].profileChanges.push({
-					"changeType": "itemRemoved",
-					"itemId": ItemGuids[i]
-				})
+				itemProfileHandler.removeItem(ItemGuids[i]);
 			} catch (err) {}
         }
 
-        ItemProfile.rvn += 1;
-        ItemProfile.commandRevision += 1;
-        profile.rvn += 1;
-        profile.commandRevision += 1;
+        profileHandler.changeStat("mtx_purchase_history", profile.stats.attributes.mtx_purchase_history);
 
         StatChanged = true;
     }
 
     if (StatChanged == true) {
-        
-        ApplyProfileChanges.push({
-            "changeType": "statModified",
-            "name": "mtx_purchase_history",
-            "value": profile.stats.attributes.mtx_purchase_history
-        })
+        profileHandler.saveProfile(`./profiles/${req.query.profileId || "common_core"}.json`);
+        itemProfileHandler.saveProfile(`./profiles/athena.json`);
 
+        MultiUpdate[0].profileChanges = itemProfileHandler.profileChanges;
         MultiUpdate[0].profileRevision = ItemProfile.rvn || 0;
         MultiUpdate[0].profileCommandRevision = ItemProfile.commandRevision || 0;
-
-        fs.writeFileSync(`./profiles/${req.query.profileId || "common_core"}.json`, JSON.stringify(profile, null, 2));
-        fs.writeFileSync(`./profiles/athena.json`, JSON.stringify(ItemProfile, null, 2));
     }
 
     return {
-        profileChanges: ApplyProfileChanges,
+        profileChanges: profileHandler.profileChanges,
         multiUpdate: MultiUpdate
     };
 };

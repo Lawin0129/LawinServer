@@ -1,5 +1,5 @@
-const fs = require("fs");
 const functions = require("../../utils/functions");
+const Profile = require("../wrappers/profile");
 
 // Start an expedition STW
 module.exports = async (req, profile) => {
@@ -8,7 +8,7 @@ module.exports = async (req, profile) => {
     var itemRatingData = require("./../../../responses/Campaign/itemRatingData.json");
 
     // do not change any of these or you will end up breaking it
-    var ApplyProfileChanges = [];
+    const profileHandler = new Profile(profile);
     var StatChanged = false;
     
     var date = new Date().toISOString();
@@ -91,21 +91,8 @@ module.exports = async (req, profile) => {
         // Assign Squad ids and slots to selected heroes
         for (var i = 0; i < req.body.itemIds.length; i++) {
             var hero = req.body.itemIds[i];
-            profile.items[hero].attributes.squad_id = req.body.squadId.toLowerCase();
-            profile.items[hero].attributes.squad_slot_idx = req.body.slotIndices[i];
-
-            ApplyProfileChanges.push({
-                "changeType": "itemAttrChanged",
-                "itemId": hero,
-                "attributeName": "squad_id",
-                "attributeValue": profile.items[hero].attributes.squad_id
-            })
-            ApplyProfileChanges.push({
-                "changeType": "itemAttrChanged",
-                "itemId": hero,
-                "attributeName": "squad_slot_idx",
-                "attributeValue": profile.items[hero].attributes.squad_slot_idx
-            })
+            profileHandler.changeItemAttribute(hero, "squad_id", req.body.squadId.toLowerCase());
+            profileHandler.changeItemAttribute(hero, "squad_slot_idx", req.body.slotIndices[i]);
         }
 
         // Calculate the expedition end date
@@ -113,47 +100,19 @@ module.exports = async (req, profile) => {
         endDate.setMinutes(endDate.getMinutes() + expeditionData.attributes[profile.items[req.body.expeditionId].templateId].expedition_duration_minutes);
         endDate = endDate.toISOString();
 
-        profile.items[req.body.expeditionId].attributes.expedition_squad_id = req.body.squadId.toLowerCase();
-        profile.items[req.body.expeditionId].attributes.expedition_success_chance = ExpeditionSuccessChance;
-        profile.items[req.body.expeditionId].attributes.expedition_start_time = date;
-        profile.items[req.body.expeditionId].attributes.expedition_end_time = endDate;
-
-        ApplyProfileChanges.push({
-            "changeType": "itemAttrChanged",
-            "itemId": req.body.expeditionId,
-            "attributeName": "expedition_squad_id",
-            "attributeValue": profile.items[req.body.expeditionId].attributes.expedition_squad_id
-        })
-        ApplyProfileChanges.push({
-            "changeType": "itemAttrChanged",
-            "itemId": req.body.expeditionId,
-            "attributeName": "expedition_success_chance",
-            "attributeValue": profile.items[req.body.expeditionId].attributes.expedition_success_chance
-        })
-        ApplyProfileChanges.push({
-            "changeType": "itemAttrChanged",
-            "itemId": req.body.expeditionId,
-            "attributeName": "expedition_start_time",
-            "attributeValue": profile.items[req.body.expeditionId].attributes.expedition_start_time
-        })
-        ApplyProfileChanges.push({
-            "changeType": "itemAttrChanged",
-            "itemId": req.body.expeditionId,
-            "attributeName": "expedition_end_time",
-            "attributeValue": profile.items[req.body.expeditionId].attributes.expedition_end_time
-        })
+        profileHandler.changeItemAttribute(req.body.expeditionId, "expedition_squad_id", req.body.squadId.toLowerCase());
+        profileHandler.changeItemAttribute(req.body.expeditionId, "expedition_success_chance", ExpeditionSuccessChance);
+        profileHandler.changeItemAttribute(req.body.expeditionId, "expedition_start_time", date);
+        profileHandler.changeItemAttribute(req.body.expeditionId, "expedition_end_time", endDate);
 
         StatChanged = true;
     }
 
     if (StatChanged == true) {
-        profile.rvn += 1;
-        profile.commandRevision += 1;
-
-        fs.writeFileSync(`./profiles/${req.query.profileId || "campaign"}.json`, JSON.stringify(profile, null, 2));
+        profileHandler.saveProfile(`./profiles/${req.query.profileId || "campaign"}.json`);
     }
 
     return {
-        profileChanges: ApplyProfileChanges
+        profileChanges: profileHandler.profileChanges
     };
 };

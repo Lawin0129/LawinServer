@@ -1,12 +1,12 @@
-const fs = require("fs");
 const functions = require("../../utils/functions");
+const Profile = require("../wrappers/profile");
 
 // Transform items STW
 module.exports = async (req, profile) => {
     var transformItemIDS = require("./../../../responses/Campaign/transformItemIDS.json");
 
     // do not change any of these or you will end up breaking it
-    var ApplyProfileChanges = [];
+    const profileHandler = new Profile(profile);
     var Notifications = [];
     var StatChanged = false;
 
@@ -14,12 +14,7 @@ module.exports = async (req, profile) => {
         for (var i in req.body.sacrificeItemIds) {
             var id = req.body.sacrificeItemIds[i];
 
-            delete profile.items[id];
-
-            ApplyProfileChanges.push({
-                "changeType": "itemRemoved",
-                "itemId": id
-            })
+            profileHandler.removeItem(id);
         }
 
         if (transformItemIDS.hasOwnProperty(req.body.transmogKeyTemplateId)) {
@@ -29,21 +24,13 @@ module.exports = async (req, profile) => {
             transformItemIDS = require("./../../../responses/Campaign/cardPackData.json").default;
         }
 
-        StatChanged = true;
-    }
-
-    if (StatChanged == true) {
-        profile.rvn += 1;
-        profile.commandRevision += 1;
-
         const randomNumber = Math.floor(Math.random() * transformItemIDS.length);
-        const ID = functions.MakeID();
-        var Item = {"templateId":transformItemIDS[randomNumber],"attributes":{"legacy_alterations":[],"max_level_bonus":0,"level":1,"refund_legacy_item":false,"item_seen":false,"alterations":["","","","","",""],"xp":0,"refundable":false,"alteration_base_rarities":[],"favorite":false},"quantity":1};
+        var Item = { "templateId": transformItemIDS[randomNumber], "attributes": { "legacy_alterations": [], "max_level_bonus": 0, "level": 1, "refund_legacy_item": false, "item_seen": false, "alterations": ["", "", "", "", "", ""], "xp": 0, "refundable": false, "alteration_base_rarities": [], "favorite": false }, "quantity": 1 };
         if (transformItemIDS[randomNumber].toLowerCase().startsWith("worker:")) {
             Item.attributes = functions.MakeSurvivorAttributes(transformItemIDS[randomNumber]);
         }
 
-        profile.items[ID] = Item;
+        const ID = profileHandler.addItem(Item).newItemId;
 
         Notifications.push({
             "type": "transmogResult",
@@ -59,17 +46,15 @@ module.exports = async (req, profile) => {
             ]
         })
 
-        ApplyProfileChanges.push({
-            "changeType": "itemAdded",
-            "itemId": ID,
-            "item": Item
-        })
+        StatChanged = true;
+    }
 
-        fs.writeFileSync(`./profiles/${req.query.profileId || "campaign"}.json`, JSON.stringify(profile, null, 2));
+    if (StatChanged == true) {
+        profileHandler.saveProfile(`./profiles/${req.query.profileId || "campaign"}.json`);
     }
 
     return {
-        profileChanges: ApplyProfileChanges,
+        profileChanges: profileHandler.profileChanges,
         notifications: Notifications
     };
 };

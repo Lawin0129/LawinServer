@@ -1,9 +1,9 @@
-const fs = require("fs");
+const Profile = require("../wrappers/profile");
 
 // Mark item as seen
 module.exports = async (req, profile) => {
     // do not change any of these or you will end up breaking it
-    var ApplyProfileChanges = [];
+    const profileHandler = new Profile(profile);
     var StatChanged = false;
 
     if (req.body.itemIds) {
@@ -16,26 +16,16 @@ module.exports = async (req, profile) => {
                 continue;
             }
 
-            profile.items[req.body.itemIds[i]].attributes.item_seen = true;
-
-            ApplyProfileChanges.push({
-                "changeType": "itemAttrChanged",
-                "itemId": req.body.itemIds[i],
-                "attributeName": "item_seen",
-                "attributeValue": profile.items[req.body.itemIds[i]].attributes.item_seen
-            })
+            profileHandler.changeItemAttribute(req.body.itemIds[i], "item_seen", true);
         }
         StatChanged = true;
     }
 
     if (StatChanged == true) {
-        profile.rvn += 1;
-        profile.commandRevision += 1;
-
-        fs.writeFileSync(`./profiles/${req.query.profileId || "athena"}.json`, JSON.stringify(profile, null, 2));
+        profileHandler.saveProfile(`./profiles/${req.query.profileId || "athena"}.json`);
     }
 
     return {
-        profileChanges: ApplyProfileChanges
+        profileChanges: profileHandler.profileChanges
     };
 };

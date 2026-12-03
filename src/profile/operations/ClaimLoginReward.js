@@ -1,5 +1,5 @@
-const fs = require("fs");
 const functions = require("../../utils/functions");
+const Profile = require("../wrappers/profile");
 
 // Claim STW daily reward
 module.exports = async (req, profile) => {
@@ -7,7 +7,7 @@ module.exports = async (req, profile) => {
     const memory = functions.GetVersionInfo(req);
 
     // do not change any of these or you will end up breaking it
-    var ApplyProfileChanges = [];
+    const profileHandler = new Profile(profile);
     var Notifications = [];
     var StatChanged = false;
 
@@ -18,19 +18,11 @@ module.exports = async (req, profile) => {
         profile.stats.attributes.daily_rewards.totalDaysLoggedIn += 1;
         profile.stats.attributes.daily_rewards.lastClaimDate = DateFormat;
         profile.stats.attributes.daily_rewards.additionalSchedules.founderspackdailyrewardtoken.rewardsClaimed += 1;
+        profileHandler.changeStat("daily_rewards", profile.stats.attributes.daily_rewards);
         StatChanged = true;
     }
 
     if (StatChanged == true) {
-        profile.rvn += 1;
-        profile.commandRevision += 1;
-
-        ApplyProfileChanges.push({
-            "changeType": "statModified",
-            "name": "daily_rewards",
-            "value": profile.stats.attributes.daily_rewards
-        })
-
         if (memory.season < 7) {
             var Day = profile.stats.attributes.daily_rewards.totalDaysLoggedIn % 336;
             Notifications.push({
@@ -41,11 +33,11 @@ module.exports = async (req, profile) => {
             })
         }
 
-        fs.writeFileSync(`./profiles/${req.query.profileId || "campaign"}.json`, JSON.stringify(profile, null, 2));
+        profileHandler.saveProfile(`./profiles/${req.query.profileId || "campaign"}.json`);
     }
 
     return {
-        profileChanges: ApplyProfileChanges,
+        profileChanges: profileHandler.profileChanges,
         notifications: Notifications
     };
 };

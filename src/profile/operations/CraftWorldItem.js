@@ -1,5 +1,5 @@
-const fs = require("fs");
 const functions = require("../../utils/functions");
+const Profile = require("../wrappers/profile");
 
 // Craft item STW (Guns, melees and traps only)
 module.exports = async (req, profile) => {
@@ -20,12 +20,12 @@ module.exports = async (req, profile) => {
     }
 
     // do not change any of these or you will end up breaking it
-    var ApplyProfileChanges = [];
+    const profileHandler = new Profile(profile);
     var Notifications = [];
     var StatChanged = false;
 
     var Item;
-    const ID = functions.MakeID();
+    var ID;
 
     if (req.body.targetSchematicItemId) {
         var Body = '';
@@ -110,21 +110,12 @@ module.exports = async (req, profile) => {
             "itemSource": ""
         };
 
-        profile.items[ID] = Item;
+        ID = profileHandler.addItem(Item).newItemId;
 
         StatChanged = true;
     }
 
     if (StatChanged == true) {
-        profile.rvn += 1;
-        profile.commandRevision += 1;
-
-        ApplyProfileChanges.push({
-            "changeType": "itemAdded",
-            "itemId": ID,
-            "item": profile.items[ID]
-        });
-
         Notifications.push({
             "type": "craftingResult",
             "primary": true,
@@ -144,11 +135,11 @@ module.exports = async (req, profile) => {
             ]
         })
 
-        fs.writeFileSync(`./profiles/${req.query.profileId || "theater0"}.json`, JSON.stringify(profile, null, 2));
+        profileHandler.saveProfile(`./profiles/${req.query.profileId || "theater0"}.json`);
     }
 
     return {
-        profileChanges: ApplyProfileChanges,
+        profileChanges: profileHandler.profileChanges,
         notifications: Notifications
     };
 };

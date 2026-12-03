@@ -1,9 +1,9 @@
-const fs = require("fs");
+const Profile = require("../wrappers/profile");
 
 // Set support a creator code
 module.exports = async (req, profile) => {
     // do not change any of these or you will end up breaking it
-    var ApplyProfileChanges = [];
+    const profileHandler = new Profile(profile);
     var StatChanged = false;
 
     const SupportedCodes = require("./../../../responses/SAC.json");
@@ -17,26 +17,14 @@ module.exports = async (req, profile) => {
     })
 
     if (StatChanged == true) {
-        profile.rvn += 1;
-        profile.commandRevision += 1;
+        profileHandler.changeStat("mtx_affiliate_set_time", profile.stats.attributes.mtx_affiliate_set_time);
+        profileHandler.changeStat("mtx_affiliate", profile.stats.attributes.mtx_affiliate);
 
-        ApplyProfileChanges.push({
-            "changeType": "statModified",
-            "name": "mtx_affiliate_set_time",
-            "value": profile.stats.attributes.mtx_affiliate_set_time
-        })
-
-        ApplyProfileChanges.push({
-            "changeType": "statModified",
-            "name": "mtx_affiliate",
-            "value": profile.stats.attributes.mtx_affiliate
-        })
-
-        fs.writeFileSync("./profiles/common_core.json", JSON.stringify(profile, null, 2));
+        profileHandler.saveProfile("./profiles/common_core.json");
     }
 
     return {
-        profileChanges: ApplyProfileChanges
+        profileChanges: profileHandler.profileChanges
     };
 };
 

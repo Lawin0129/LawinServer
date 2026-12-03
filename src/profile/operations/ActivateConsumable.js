@@ -1,15 +1,13 @@
-const fs = require("fs");
+const Profile = require("../wrappers/profile");
 
 // Activate consumable STW
 module.exports = async (req, profile) => {
     // do not change any of these or you will end up breaking it
-    var ApplyProfileChanges = [];
+    const profileHandler = new Profile(profile);
     var StatChanged = false;
 
-    var XPBoost;
-
     if (req.body.targetItemId) {
-        profile.items[req.body.targetItemId].quantity -= 1;
+        profileHandler.changeItemQuantity(req.body.targetItemId, profile.items[req.body.targetItemId].quantity - 1);
 
         for (var key in profile.items) {
             if (profile.items[key].templateId == "Token:xpboost") {
@@ -18,9 +16,7 @@ module.exports = async (req, profile) => {
                     randomNumber += 1000000
                 }
 
-                profile.items[key].quantity += randomNumber;
-
-                XPBoost = key;
+                profileHandler.changeItemQuantity(key, profile.items[key].quantity + randomNumber);
             }
         }
 
@@ -28,27 +24,10 @@ module.exports = async (req, profile) => {
     }
 
     if (StatChanged == true) {
-        profile.rvn += 1;
-        profile.commandRevision += 1;
-
-        ApplyProfileChanges.push({
-            "changeType": "itemQuantityChanged",
-            "itemId": req.body.targetItemId,
-            "quantity": profile.items[req.body.targetItemId].quantity
-        })
-
-        if (XPBoost) {
-            ApplyProfileChanges.push({
-                "changeType": "itemQuantityChanged",
-                "itemId": XPBoost,
-                "quantity": profile.items[XPBoost].quantity
-            })
-        }
-
-        fs.writeFileSync(`./profiles/${req.query.profileId || "campaign"}.json`, JSON.stringify(profile, null, 2));
+        profileHandler.saveProfile(`./profiles/${req.query.profileId || "campaign"}.json`);
     }
 
     return {
-        profileChanges: ApplyProfileChanges
+        profileChanges: profileHandler.profileChanges
     };
 };

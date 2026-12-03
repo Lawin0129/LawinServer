@@ -1,12 +1,11 @@
-const fs = require("fs");
-const functions = require("../../utils/functions");
+const Profile = require("../wrappers/profile");
 
 // Abandon an expedition STW
 module.exports = async (req, profile) => {
     var expeditionData = require("./../../../responses/Campaign/expeditionData.json");
 
     // do not change any of these or you will end up breaking it
-    var ApplyProfileChanges = [];
+    const profileHandler = new Profile(profile);
     var StatChanged = false;
     
     var date = new Date().toISOString();
@@ -16,56 +15,26 @@ module.exports = async (req, profile) => {
         for (var item2 in profile.items) { // Remove the squad ids and slots from heroes
             if (profile.items[item2].attributes.hasOwnProperty("squad_id")) {
                 if (profile.items[item2].attributes.squad_id == squad_id) {
-                    profile.items[item2].attributes.squad_id = "";
-                    profile.items[item2].attributes.squad_slot_idx = -1;
-                    ApplyProfileChanges.push({
-                        "changeType": "itemAttrChanged",
-                        "itemId": item2,
-                        "attributeName": "squad_id",
-                        "attributeValue": profile.items[item2].attributes.squad_id
-                    })
-                    ApplyProfileChanges.push({
-                        "changeType": "itemAttrChanged",
-                        "itemId": item2,
-                        "attributeName": "squad_slot_idx",
-                        "attributeValue": profile.items[item2].attributes.squad_slot_idx
-                    })
+                    profileHandler.changeItemAttribute(item2, "squad_id", "");
+                    profileHandler.changeItemAttribute(item2, "squad_slot_idx", -1);
                 }
             }
         }
 
         // Set the expedition back as available
+        profileHandler.changeItemAttribute(req.body.expeditionId, "expedition_squad_id", "");
+        profileHandler.changeItemAttribute(req.body.expeditionId, "expedition_start_time", null);
+        profileHandler.changeItemAttribute(req.body.expeditionId, "expedition_end_time", null);
+
         delete profile.items[req.body.expeditionId].attributes.expedition_squad_id
         delete profile.items[req.body.expeditionId].attributes.expedition_start_time
         delete profile.items[req.body.expeditionId].attributes.expedition_end_time
-        ApplyProfileChanges.push({
-            "changeType": "itemAttrChanged",
-            "itemId": req.body.expeditionId,
-            "attributeName": "expedition_squad_id",
-            "attributeValue": ""
-        })
-        ApplyProfileChanges.push({
-            "changeType": "itemAttrChanged",
-            "itemId": req.body.expeditionId,
-            "attributeName": "expedition_start_time",
-            "attributeValue": null
-        })
-        ApplyProfileChanges.push({
-            "changeType": "itemAttrChanged",
-            "itemId": req.body.expeditionId,
-            "attributeName": "expedition_end_time",
-            "attributeValue": null
-        })
 
         var expiration_end_time = new Date(profile.items[req.body.expeditionId].attributes.expedition_expiration_end_time).toISOString();
         if (date > expiration_end_time) {
             // Remove the abandoned expedition and make a new one to replace it
             var slot = profile.items[req.body.expeditionId].attributes.expedition_slot_id;
-            delete profile.items[req.body.expeditionId]
-            ApplyProfileChanges.push({
-                "changeType": "itemRemoved",
-                "itemId": req.body.expeditionId
-            })
+            profileHandler.removeItem(req.body.expeditionId);
 
             // 5% (could be different) chance of making a rare expedition
             var ExpeditionsToChoose = expeditionData.slots[slot];
@@ -76,7 +45,6 @@ module.exports = async (req, profile) => {
             }
 
             var randomNumber = Math.floor(Math.random() * ExpeditionsToChoose.length);
-            var ID = functions.MakeID();
             var templateId = ExpeditionsToChoose[randomNumber];
 
             var endDate = new Date(date);
@@ -104,26 +72,17 @@ module.exports = async (req, profile) => {
                 }
             }
 
-            profile.items[ID] = Item;
-
-            ApplyProfileChanges.push({
-                "changeType": "itemAdded",
-                "itemId": ID,
-                "item": Item
-            })
+            profileHandler.addItem(Item);
         }
 
         StatChanged = true;
     }
 
     if (StatChanged == true) {
-        profile.rvn += 1;
-        profile.commandRevision += 1;
-
-        fs.writeFileSync(`./profiles/${req.query.profileId || "campaign"}.json`, JSON.stringify(profile, null, 2));
+        profileHandler.saveProfile(`./profiles/${req.query.profileId || "campaign"}.json`);
     }
 
     return {
-        profileChanges: ApplyProfileChanges
+        profileChanges: profileHandler.profileChanges
     };
 };

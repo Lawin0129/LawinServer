@@ -1,17 +1,16 @@
-const fs = require("fs");
-const functions = require("../../utils/functions");
+const Profile = require("../wrappers/profile");
 
 // Replace Daily Quests
 module.exports = async (req, profile) => {
     // do not change any of these or you will end up breaking it
-    var ApplyProfileChanges = [];
+    const profileHandler = new Profile(profile);
     var Notifications = [];
     var StatChanged = false;
 
     var DailyQuestPath = req.query.profileId == "profile0" || req.query.profileId == "campaign" ? "./../../../responses/Campaign/quests.json" : "./../../../responses/Athena/quests.json";
     var DailyQuestIDS = JSON.parse(JSON.stringify(require(DailyQuestPath))).Daily;
 
-    const NewQuestID = functions.MakeID();
+    var NewQuestID;
     var randomNumber = Math.floor(Math.random() * DailyQuestIDS.length);
 
     for (var key in profile.items) {
@@ -22,10 +21,11 @@ module.exports = async (req, profile) => {
 
     if (req.body.questId && profile.stats.attributes.quest_manager.dailyQuestRerolls >= 1) {
         profile.stats.attributes.quest_manager.dailyQuestRerolls -= 1;
+        profileHandler.changeStat("quest_manager", profile.stats.attributes.quest_manager);
 
-        delete profile.items[req.body.questId];
+        profileHandler.removeItem(req.body.questId);
 
-        profile.items[NewQuestID] = {
+        NewQuestID = profileHandler.addItem({
             "templateId": DailyQuestIDS[randomNumber].templateId,
             "attributes": {
                 "creation_time": new Date().toISOString(),
@@ -40,7 +40,7 @@ module.exports = async (req, profile) => {
                 "favorite": false
             },
             "quantity": 1
-        };
+        }).newItemId;
 
         for (var i in DailyQuestIDS[randomNumber].objectives) {
             profile.items[NewQuestID].attributes[`completion_${DailyQuestIDS[randomNumber].objectives[i].toLowerCase()}`] = 0
@@ -50,37 +50,17 @@ module.exports = async (req, profile) => {
     }
 
     if (StatChanged == true) {
-        profile.rvn += 1;
-        profile.commandRevision += 1;
-
-        ApplyProfileChanges.push({
-            "changeType": "statModified",
-            "name": "quest_manager",
-            "value": profile.stats.attributes.quest_manager
-        })
-
-        ApplyProfileChanges.push({
-            "changeType": "itemAdded",
-            "itemId": NewQuestID,
-            "item": profile.items[NewQuestID]
-        })
-
-        ApplyProfileChanges.push({
-            "changeType": "itemRemoved",
-            "itemId": req.body.questId
-        })
-
         Notifications.push({
             "type": "dailyQuestReroll",
             "primary": true,
             "newQuestId": DailyQuestIDS[randomNumber].templateId
         })
 
-        fs.writeFileSync(`./profiles/${req.query.profileId || "athena"}.json`, JSON.stringify(profile, null, 2));
+        profileHandler.saveProfile(`./profiles/${req.query.profileId || "athena"}.json`);
     }
 
     return {
-        profileChanges: ApplyProfileChanges,
+        profileChanges: profileHandler.profileChanges,
         notifications: Notifications
     };
 };

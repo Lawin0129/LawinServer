@@ -1,10 +1,9 @@
-const fs = require("fs");
-const functions = require("../../utils/functions");
+const Profile = require("../wrappers/profile");
 
 // Upgrade item rarity STW
 module.exports = async (req, profile) => {
     // do not change any of these or you will end up breaking it
-    var ApplyProfileChanges = [];
+    const profileHandler = new Profile(profile);
     var Notifications = [];
     var StatChanged = false;
 
@@ -25,27 +24,9 @@ module.exports = async (req, profile) => {
             profile.items[req.body.targetItemId].templateId = profile.items[req.body.targetItemId].templateId.replace(/_c_/ig, "_UC_");
         }
 
-        StatChanged = true;
-    }
+        const ID = profileHandler.addItem(profile.items[req.body.targetItemId]).newItemId;
 
-    if (StatChanged == true) {
-        profile.rvn += 1;
-        profile.commandRevision += 1;
-
-        const ID = functions.MakeID();
-
-        profile.items[ID] = profile.items[req.body.targetItemId];
-        ApplyProfileChanges.push({
-            "changeType": "itemAdded",
-            "itemId": ID,
-            "item": profile.items[ID]
-        })
-
-        delete profile.items[req.body.targetItemId]
-        ApplyProfileChanges.push({
-            "changeType": "itemRemoved",
-            "itemId": req.body.targetItemId
-        })
+        profileHandler.removeItem(req.body.targetItemId);
 
         Notifications.push([{
             "type": "upgradeItemRarityNotification",
@@ -64,11 +45,15 @@ module.exports = async (req, profile) => {
             ]
         }])
 
-        fs.writeFileSync(`./profiles/${req.query.profileId || "campaign"}.json`, JSON.stringify(profile, null, 2));
+        StatChanged = true;
+    }
+
+    if (StatChanged == true) {
+        profileHandler.saveProfile(`./profiles/${req.query.profileId || "campaign"}.json`);
     }
 
     return {
-        profileChanges: ApplyProfileChanges,
+        profileChanges: profileHandler.profileChanges,
         notifications: Notifications
     };
 };

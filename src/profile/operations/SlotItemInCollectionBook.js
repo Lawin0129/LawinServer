@@ -1,9 +1,9 @@
-const fs = require("fs");
+const Profile = require("../wrappers/profile");
 
 // Slot item in collection book STW
 module.exports = async (req, profile) => {
     // do not change any of these or you will end up breaking it
-    var ApplyProfileChanges = [];
+    const profileHandler = new Profile(profile);
     var MultiUpdate = [];
     var Notifications = [];
     var StatChanged = false;
@@ -13,6 +13,9 @@ module.exports = async (req, profile) => {
     if (profile.items[req.body.itemId].templateId.toLowerCase().startsWith("schematic:")) {
         collection_book_profile = require("./../../../profiles/collection_book_schematics0.json");
     }
+
+    const collectionBookProfileHandler = new Profile(collection_book_profile);
+    let slottedItemID;
 
     if (req.body.itemId) {
         MultiUpdate.push({
@@ -33,64 +36,39 @@ module.exports = async (req, profile) => {
                         const Personality2 = collection_book_profile.items[key].attributes.personality;
 
                         if (Personality1.toLowerCase() == Personality2.toLowerCase()) {
-                            delete collection_book_profile.items[key];
-
-                            MultiUpdate[0].profileChanges.push({
-                                "changeType": "itemRemoved",
-                                "itemId": key
-                            })
+                            collectionBookProfileHandler.removeItem(key);
                         }
                     }
                 } else {
-                    delete collection_book_profile.items[key];
-
-                    MultiUpdate[0].profileChanges.push({
-                        "changeType": "itemRemoved",
-                        "itemId": key
-                    })
+                    collectionBookProfileHandler.removeItem(key);
                 }
             }
         }
 
-        collection_book_profile.items[req.body.itemId] = profile.items[req.body.itemId];
+        slottedItemID = collectionBookProfileHandler.addItem(profile.items[req.body.itemId], req.body.itemId).newItemId;
 
-        delete profile.items[req.body.itemId];
+        profileHandler.removeItem(req.body.itemId);
 
         StatChanged = true;
     }
 
     if (StatChanged == true) {
-        profile.rvn += 1;
-        profile.commandRevision += 1;
-        collection_book_profile.rvn += 1;
-        collection_book_profile.commandRevision += 1;
-
-        MultiUpdate[0].profileRevision = collection_book_profile.rvn || 0;
-        MultiUpdate[0].profileCommandRevision = collection_book_profile.commandRevision || 0;
-
-        ApplyProfileChanges.push({
-            "changeType": "itemRemoved",
-            "itemId": req.body.itemId
-        })
-
-        MultiUpdate[0].profileChanges.push({
-            "changeType": "itemAdded",
-            "itemId": req.body.itemId,
-            "item": collection_book_profile.items[req.body.itemId]
-        })
-
         Notifications.push({
             "type": "slotItemResult",
             "primary": true,
-            "slottedItemId": req.body.itemId
+            "slottedItemId": slottedItemID
         })
 
-        fs.writeFileSync(`./profiles/${req.query.profileId || "campaign"}.json`, JSON.stringify(profile, null, 2));
-        fs.writeFileSync(`./profiles/${collection_book_profile.profileId || "collection_book_people0"}.json`, JSON.stringify(collection_book_profile, null, 2));
+        profileHandler.saveProfile(`./profiles/${req.query.profileId || "campaign"}.json`);
+        collectionBookProfileHandler.saveProfile(`./profiles/${collection_book_profile.profileId || "collection_book_people0"}.json`);
+
+        MultiUpdate[0].profileChanges = collectionBookProfileHandler.profileChanges;
+        MultiUpdate[0].profileRevision = collection_book_profile.rvn || 0;
+        MultiUpdate[0].profileCommandRevision = collection_book_profile.commandRevision || 0;
     }
 
     return {
-        profileChanges: ApplyProfileChanges,
+        profileChanges: profileHandler.profileChanges,
         notifications: Notifications,
         multiUpdate: MultiUpdate
     };

@@ -1,11 +1,12 @@
-const fs = require("fs");
+const Profile = require("../wrappers/profile");
 
 // Storage transfer STW
 module.exports = async (req, theater0) => {
     const outpost0 = require("./../../../profiles/outpost0.json");
 
     // do not change any of these or you will end up breaking it
-    var ApplyProfileChanges = [];
+    const theater0Handler = new Profile(theater0);
+    const outpost0Handler = new Profile(outpost0);
     var MultiUpdate = [];
     var StatChanged = false;
 
@@ -35,37 +36,14 @@ module.exports = async (req, theater0) => {
 
                 if (theater0.items[id] && outpost0.items[id]) {
                     if (outpost0_quantity > body_quantity) {
-                        theater0.items[id].quantity += body_quantity;
-                        outpost0.items[id].quantity -= body_quantity;
-
-                        ApplyProfileChanges.push({
-                            "changeType": "itemQuantityChanged",
-                            "itemId": id,
-                            "quantity": theater0.items[id].quantity
-                        });
-
-                        MultiUpdate[0].profileChanges.push({
-                            "changeType": "itemQuantityChanged",
-                            "itemId": id,
-                            "quantity": outpost0.items[id].quantity
-                        })
+                        theater0Handler.changeItemQuantity(id, theater0.items[id].quantity + body_quantity);
+                        outpost0Handler.changeItemQuantity(id, outpost0.items[id].quantity - body_quantity);
                     }
 
                     if (outpost0_quantity <= body_quantity) {
-                        theater0.items[id].quantity += body_quantity;
+                        theater0Handler.changeItemQuantity(id, theater0.items[id].quantity + body_quantity);
 
-                        delete outpost0.items[id]
-
-                        ApplyProfileChanges.push({
-                            "changeType": "itemQuantityChanged",
-                            "itemId": id,
-                            "quantity": theater0.items[id].quantity
-                        });
-
-                        MultiUpdate[0].profileChanges.push({
-                            "changeType": "itemRemoved",
-                            "itemId": id
-                        });
+                        outpost0Handler.removeItem(id);
                     }
                 }
 
@@ -73,40 +51,17 @@ module.exports = async (req, theater0) => {
                     const Item = JSON.parse(JSON.stringify(outpost0.items[id]));
 
                     if (outpost0_quantity > body_quantity) {
-                        outpost0.items[id].quantity -= body_quantity;
+                        outpost0Handler.changeItemQuantity(id, outpost0.items[id].quantity - body_quantity);
 
                         Item.quantity = body_quantity;
 
-                        theater0.items[id] = Item;
-
-                        ApplyProfileChanges.push({
-                            "changeType": "itemAdded",
-                            "itemId": id,
-                            "item": Item
-                        })
-
-                        MultiUpdate[0].profileChanges.push({
-                            "changeType": "itemQuantityChanged",
-                            "itemId": id,
-                            "quantity": outpost0.items[id].quantity
-                        });
+                        theater0Handler.addItem(Item, id);
                     }
 
                     if (outpost0_quantity <= body_quantity) {
-                        theater0.items[id] = Item;
+                        theater0Handler.addItem(Item, id);
 
-                        delete outpost0.items[id]
-
-                        ApplyProfileChanges.push({
-                            "changeType": "itemAdded",
-                            "itemId": id,
-                            "item": Item
-                        })
-
-                        MultiUpdate[0].profileChanges.push({
-                            "changeType": "itemRemoved",
-                            "itemId": id
-                        })
+                        outpost0Handler.removeItem(id);
                     }
                 }
             }
@@ -127,37 +82,14 @@ module.exports = async (req, theater0) => {
 
                 if (outpost0.items[id] && theater0.items[id]) {
                     if (theater0_quantity > body_quantity) {
-                        outpost0.items[id].quantity += body_quantity;
-                        theater0.items[id].quantity -= body_quantity;
-
-                        ApplyProfileChanges.push({
-                            "changeType": "itemQuantityChanged",
-                            "itemId": id,
-                            "quantity": theater0.items[id].quantity
-                        });
-
-                        MultiUpdate[0].profileChanges.push({
-                            "changeType": "itemQuantityChanged",
-                            "itemId": id,
-                            "quantity": outpost0.items[id].quantity
-                        })
+                        outpost0Handler.changeItemQuantity(id, outpost0.items[id].quantity + body_quantity);
+                        theater0Handler.changeItemQuantity(id, theater0.items[id].quantity - body_quantity);
                     }
 
                     if (theater0_quantity <= body_quantity) {
-                        outpost0.items[id].quantity += body_quantity;
+                        outpost0Handler.changeItemQuantity(id, outpost0.items[id].quantity + body_quantity);
 
-                        delete theater0.items[id]
-
-                        MultiUpdate[0].profileChanges.push({
-                            "changeType": "itemQuantityChanged",
-                            "itemId": id,
-                            "quantity": outpost0.items[id].quantity
-                        });
-
-                        ApplyProfileChanges.push({
-                            "changeType": "itemRemoved",
-                            "itemId": id
-                        });
+                        theater0Handler.removeItem(id);
                     }
                 }
 
@@ -165,40 +97,17 @@ module.exports = async (req, theater0) => {
                     const Item = JSON.parse(JSON.stringify(theater0.items[id]));
 
                     if (theater0_quantity > body_quantity) {
-                        theater0.items[id].quantity -= body_quantity;
+                        theater0Handler.changeItemQuantity(id, theater0.items[id].quantity - body_quantity);
 
                         Item.quantity = body_quantity;
 
-                        outpost0.items[id] = Item;
-
-                        MultiUpdate[0].profileChanges.push({
-                            "changeType": "itemAdded",
-                            "itemId": id,
-                            "item": Item
-                        })
-
-                        ApplyProfileChanges.push({
-                            "changeType": "itemQuantityChanged",
-                            "itemId": id,
-                            "quantity": theater0.items[id].quantity
-                        });
+                        outpost0Handler.addItem(Item, id);
                     }
 
                     if (theater0_quantity <= body_quantity) {
-                        outpost0.items[id] = Item;
+                        outpost0Handler.addItem(Item, id);
 
-                        delete theater0.items[id]
-
-                        MultiUpdate[0].profileChanges.push({
-                            "changeType": "itemAdded",
-                            "itemId": id,
-                            "item": Item
-                        })
-
-                        ApplyProfileChanges.push({
-                            "changeType": "itemRemoved",
-                            "itemId": id,
-                        })
+                        theater0Handler.removeItem(id);
                     }
                 }
             }
@@ -232,37 +141,14 @@ module.exports = async (req, theater0) => {
 
             if (outpost0.items[id] && theater0.items[id]) {
                 if (theater0_quantity > body_quantity) {
-                    outpost0.items[id].quantity += body_quantity;
-                    theater0.items[id].quantity -= body_quantity;
-
-                    ApplyProfileChanges.push({
-                        "changeType": "itemQuantityChanged",
-                        "itemId": id,
-                        "quantity": theater0.items[id].quantity
-                    });
-
-                    MultiUpdate[0].profileChanges.push({
-                        "changeType": "itemQuantityChanged",
-                        "itemId": id,
-                        "quantity": outpost0.items[id].quantity
-                    })
+                    outpost0Handler.changeItemQuantity(id, outpost0.items[id].quantity + body_quantity);
+                    theater0Handler.changeItemQuantity(id, theater0.items[id].quantity - body_quantity);
                 }
 
                 if (theater0_quantity <= body_quantity) {
-                    outpost0.items[id].quantity += body_quantity;
+                    outpost0Handler.changeItemQuantity(id, outpost0.items[id].quantity + body_quantity);
 
-                    delete theater0.items[id]
-
-                    MultiUpdate[0].profileChanges.push({
-                        "changeType": "itemQuantityChanged",
-                        "itemId": id,
-                        "quantity": outpost0.items[id].quantity
-                    });
-
-                    ApplyProfileChanges.push({
-                        "changeType": "itemRemoved",
-                        "itemId": id
-                    });
+                    theater0Handler.removeItem(id);
                 }
             }
 
@@ -270,40 +156,17 @@ module.exports = async (req, theater0) => {
                 const Item = JSON.parse(JSON.stringify(theater0.items[id]));
 
                 if (theater0_quantity > body_quantity) {
-                    theater0.items[id].quantity -= body_quantity;
+                    theater0Handler.changeItemQuantity(id, theater0.items[id].quantity - body_quantity);
 
                     Item.quantity = body_quantity;
 
-                    outpost0.items[id] = Item;
-
-                    MultiUpdate[0].profileChanges.push({
-                        "changeType": "itemAdded",
-                        "itemId": id,
-                        "item": Item
-                    })
-
-                    ApplyProfileChanges.push({
-                        "changeType": "itemQuantityChanged",
-                        "itemId": id,
-                        "quantity": theater0.items[id].quantity
-                    });
+                    outpost0Handler.addItem(Item, id);
                 }
 
                 if (theater0_quantity <= body_quantity) {
-                    outpost0.items[id] = Item;
+                    outpost0Handler.addItem(Item, id);
 
-                    delete theater0.items[id]
-
-                    MultiUpdate[0].profileChanges.push({
-                        "changeType": "itemAdded",
-                        "itemId": id,
-                        "item": Item
-                    })
-
-                    ApplyProfileChanges.push({
-                        "changeType": "itemRemoved",
-                        "itemId": id,
-                    })
+                    theater0Handler.removeItem(id);
                 }
             }
         }
@@ -324,37 +187,14 @@ module.exports = async (req, theater0) => {
 
                 if (theater0.items[id] && outpost0.items[id]) {
                     if (outpost0_quantity > body_quantity) {
-                        theater0.items[id].quantity += body_quantity;
-                        outpost0.items[id].quantity -= body_quantity;
-
-                        ApplyProfileChanges.push({
-                            "changeType": "itemQuantityChanged",
-                            "itemId": id,
-                            "quantity": theater0.items[id].quantity
-                        });
-
-                        MultiUpdate[0].profileChanges.push({
-                            "changeType": "itemQuantityChanged",
-                            "itemId": id,
-                            "quantity": outpost0.items[id].quantity
-                        })
+                        theater0Handler.changeItemQuantity(id, theater0.items[id].quantity + body_quantity);
+                        outpost0Handler.changeItemQuantity(id, outpost0.items[id].quantity - body_quantity);
                     }
 
                     if (outpost0_quantity <= body_quantity) {
-                        theater0.items[id].quantity += body_quantity;
+                        theater0Handler.changeItemQuantity(id, theater0.items[id].quantity + body_quantity);
 
-                        delete outpost0.items[id]
-
-                        ApplyProfileChanges.push({
-                            "changeType": "itemQuantityChanged",
-                            "itemId": id,
-                            "quantity": theater0.items[id].quantity
-                        });
-
-                        MultiUpdate[0].profileChanges.push({
-                            "changeType": "itemRemoved",
-                            "itemId": id
-                        });
+                        outpost0Handler.removeItem(id);
                     }
                 }
 
@@ -362,40 +202,17 @@ module.exports = async (req, theater0) => {
                     const Item = JSON.parse(JSON.stringify(outpost0.items[id]));
 
                     if (outpost0_quantity > body_quantity) {
-                        outpost0.items[id].quantity -= body_quantity;
+                        outpost0Handler.changeItemQuantity(id, outpost0.items[id].quantity - body_quantity);
 
                         Item.quantity = body_quantity;
 
-                        theater0.items[id] = Item;
-
-                        ApplyProfileChanges.push({
-                            "changeType": "itemAdded",
-                            "itemId": id,
-                            "item": Item
-                        })
-
-                        MultiUpdate[0].profileChanges.push({
-                            "changeType": "itemQuantityChanged",
-                            "itemId": id,
-                            "quantity": outpost0.items[id].quantity
-                        });
+                        theater0Handler.addItem(Item, id);
                     }
 
                     if (outpost0_quantity <= body_quantity) {
-                        theater0.items[id] = Item;
+                        theater0Handler.addItem(Item, id);
 
-                        delete outpost0.items[id]
-
-                        ApplyProfileChanges.push({
-                            "changeType": "itemAdded",
-                            "itemId": id,
-                            "item": Item
-                        })
-
-                        MultiUpdate[0].profileChanges.push({
-                            "changeType": "itemRemoved",
-                            "itemId": id
-                        })
+                        outpost0Handler.removeItem(id);
                     }
                 }
             }
@@ -404,20 +221,16 @@ module.exports = async (req, theater0) => {
     }
 
     if (StatChanged == true) {
-        theater0.rvn += 1;
-        theater0.commandRevision += 1;
-        outpost0.rvn += 1;
-        outpost0.commandRevision += 1;
+        theater0Handler.saveProfile("./profiles/theater0.json");
+        outpost0Handler.saveProfile("./profiles/outpost0.json");
 
+        MultiUpdate[0].profileChanges = outpost0Handler.profileChanges;
         MultiUpdate[0].profileRevision = outpost0.rvn || 0;
         MultiUpdate[0].profileCommandRevision = outpost0.commandRevision || 0;
-
-        fs.writeFileSync("./profiles/theater0.json", JSON.stringify(theater0, null, 2));
-        fs.writeFileSync("./profiles/outpost0.json", JSON.stringify(outpost0, null, 2));
     }
 
     return {
-        profileChanges: ApplyProfileChanges,
+        profileChanges: theater0Handler.profileChanges,
         multiUpdate: MultiUpdate
     };
 };

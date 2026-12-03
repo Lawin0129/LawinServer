@@ -1,9 +1,9 @@
-const fs = require("fs");
+const Profile = require("../wrappers/profile");
 
 // Assign multiple workers to squad STW
 module.exports = async (req, profile) => {
     // do not change any of these or you will end up breaking it
-    var ApplyProfileChanges = [];
+    const profileHandler = new Profile(profile);
     var StatChanged = false;
 
     if (req.body.characterIds && req.body.squadIds && req.body.slotIndices) {
@@ -13,57 +13,26 @@ module.exports = async (req, profile) => {
                     if (profile.items[key].attributes.hasOwnProperty('squad_id') && profile.items[key].attributes.hasOwnProperty('squad_slot_idx')) {
                         if (profile.items[key].attributes.squad_id != "" && profile.items[key].attributes.squad_slot_idx != -1) {
                             if (profile.items[key].attributes.squad_id.toLowerCase() == req.body.squadIds[i].toLowerCase() && profile.items[key].attributes.squad_slot_idx == req.body.slotIndices[i]) {
-                                profile.items[key].attributes.squad_id = "";
-                                profile.items[key].attributes.squad_slot_idx = 0;
-
-                                ApplyProfileChanges.push({
-                                    "changeType": "itemAttrChanged",
-                                    "itemId": key,
-                                    "attributeName": "squad_id",
-                                    "attributeValue": profile.items[key].attributes.squad_id
-                                })
-
-                                ApplyProfileChanges.push({
-                                    "changeType": "itemAttrChanged",
-                                    "itemId": key,
-                                    "attributeName": "squad_slot_idx",
-                                    "attributeValue": profile.items[key].attributes.squad_slot_idx
-                                })
+                                profileHandler.changeItemAttribute(key, "squad_id", "");
+                                profileHandler.changeItemAttribute(key, "squad_slot_idx", 0);
                             }
                         }
                     }
                 }
             }
 
-            profile.items[req.body.characterIds[i]].attributes.squad_id = req.body.squadIds[i] || "";
-            profile.items[req.body.characterIds[i]].attributes.squad_slot_idx = req.body.slotIndices[i] || 0;
-
-            ApplyProfileChanges.push({
-                "changeType": "itemAttrChanged",
-                "itemId": req.body.characterIds[i],
-                "attributeName": "squad_id",
-                "attributeValue": profile.items[req.body.characterIds[i]].attributes.squad_id
-            })
-
-            ApplyProfileChanges.push({
-                "changeType": "itemAttrChanged",
-                "itemId": req.body.characterIds[i],
-                "attributeName": "squad_slot_idx",
-                "attributeValue": profile.items[req.body.characterIds[i]].attributes.squad_slot_idx
-            })
+            profileHandler.changeItemAttribute(req.body.characterIds[i], "squad_id", req.body.squadIds[i] || "");
+            profileHandler.changeItemAttribute(req.body.characterIds[i], "squad_slot_idx", req.body.slotIndices[i] || 0);
         }
 
         StatChanged = true;
     }
 
     if (StatChanged == true) {
-        profile.rvn += 1;
-        profile.commandRevision += 1;
-
-        fs.writeFileSync(`./profiles/${req.query.profileId || "profile0"}.json`, JSON.stringify(profile, null, 2));
+        profileHandler.saveProfile(`./profiles/${req.query.profileId || "profile0"}.json`);
     }
 
     return {
-        profileChanges: ApplyProfileChanges
+        profileChanges: profileHandler.profileChanges
     };
 };

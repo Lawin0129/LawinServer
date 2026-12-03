@@ -1,5 +1,5 @@
-const fs = require("fs");
 const functions = require("../../utils/functions");
+const Profile = require("../wrappers/profile");
 
 // Open Winterfest presents (11.31, 19.01 & 23.10)
 module.exports = async (req, profile) => {
@@ -8,19 +8,19 @@ module.exports = async (req, profile) => {
     const memory = functions.GetVersionInfo(req);
 
     // do not change any of these or you will end up breaking it
-    var ApplyProfileChanges = [];
+    const profileHandler = new Profile(profile);
+    const commonCoreHandler = new Profile(common_core);
     var MultiUpdate = [];
     var StatChanged = false;
     var CommonCoreChanged = false;
     var ItemExists = false;
     var Season = "Season" + memory.season;
 
-    const GiftID = functions.MakeID();
-    profile.items[GiftID] = {"templateId":"GiftBox:gb_winterfestreward","attributes":{"max_level_bonus":0,"fromAccountId":"","lootList":[],"level":1,"item_seen":false,"xp":0,"giftedOn":new Date().toISOString(),"params":{"SubGame":"Athena","winterfestGift":"true"},"favorite":false},"quantity":1};
+    let GiftBox = {"templateId":"GiftBox:gb_winterfestreward","attributes":{"max_level_bonus":0,"fromAccountId":"","lootList":[],"level":1,"item_seen":false,"xp":0,"giftedOn":new Date().toISOString(),"params":{"SubGame":"Athena","winterfestGift":"true"},"favorite":false},"quantity":1};
 
     if (req.body.nodeId && req.body.rewardGraphId) {
         for (var i = 0; i < WinterFestIDS[Season][req.body.nodeId].length; i++) {
-            var ID = functions.MakeID();
+            var ID;
             Reward = WinterFestIDS[Season][req.body.nodeId][i]
 
             if (Reward.toLowerCase().startsWith("homebasebannericon:")) {
@@ -38,21 +38,14 @@ module.exports = async (req, profile) => {
 
                 for (var key in common_core.items) {
                     if (common_core.items[key].templateId.toLowerCase() == Reward.toLowerCase()) {
-                        common_core.items[key].attributes.item_seen = false;
+                        commonCoreHandler.changeItemAttribute(key, "item_seen", false);
                         ID = key;
                         ItemExists = true;
-
-                        MultiUpdate[0].profileChanges.push({
-                            "changeType": "itemAttrChanged",
-                            "itemId": key,
-                            "attributeName": "item_seen",
-                            "attributeValue": common_core.items[key].attributes.item_seen
-                        })
                     }
                 }
 
                 if (ItemExists == false) {
-                    common_core.items[ID] = {
+                    ID = commonCoreHandler.addItem({
                         "templateId": Reward,
                         "attributes": {
                             "max_level_bonus": 0,
@@ -63,44 +56,25 @@ module.exports = async (req, profile) => {
                             "favorite": false
                         },
                         "quantity": 1
-                    };
-        
-                    MultiUpdate[0].profileChanges.push({
-                        "changeType": "itemAdded",
-                        "itemId": ID,
-                        "item": common_core.items[ID]
-                    })
+                    }).newItemId;
                 }
 
                 ItemExists = false;
 
-                common_core.rvn += 1;
-                common_core.commandRevision += 1;
-        
-                MultiUpdate[0].profileRevision = common_core.rvn || 0;
-                MultiUpdate[0].profileCommandRevision = common_core.commandRevision || 0;
-
-                profile.items[GiftID].attributes.lootList.push({"itemType":Reward,"itemGuid":ID,"itemProfile":"common_core","attributes":{"creation_time":new Date().toISOString()},"quantity":1})
+                GiftBox.attributes.lootList.push({"itemType":Reward,"itemGuid":ID,"itemProfile":"common_core","attributes":{"creation_time":new Date().toISOString()},"quantity":1})
             }
 
             if (!Reward.toLowerCase().startsWith("homebasebannericon:")) {
                 for (var key in profile.items) {
                     if (profile.items[key].templateId.toLowerCase() == Reward.toLowerCase()) {
-                        profile.items[key].attributes.item_seen = false;
+                        profileHandler.changeItemAttribute(key, "item_seen", false);
                         ID = key;
                         ItemExists = true;
-
-                        ApplyProfileChanges.push({
-                            "changeType": "itemAttrChanged",
-                            "itemId": key,
-                            "attributeName": "item_seen",
-                            "attributeValue": profile.items[key].attributes.item_seen
-                        })
                     }
                 }
 
                 if (ItemExists == false) {
-                    profile.items[ID] = {
+                    ID = profileHandler.addItem({
                         "templateId": Reward,
                         "attributes": {
                             "max_level_bonus": 0,
@@ -111,18 +85,12 @@ module.exports = async (req, profile) => {
                             "favorite": false
                         },
                         "quantity": 1
-                    };
-        
-                    ApplyProfileChanges.push({
-                        "changeType": "itemAdded",
-                        "itemId": ID,
-                        "item": profile.items[ID]
-                    })
+                    }).newItemId;
                 }
 
                 ItemExists = false;
 
-                profile.items[GiftID].attributes.lootList.push({"itemType":Reward,"itemGuid":ID,"itemProfile":"athena","attributes":{"creation_time":new Date().toISOString()},"quantity":1})
+                GiftBox.attributes.lootList.push({"itemType":Reward,"itemGuid":ID,"itemProfile":"athena","attributes":{"creation_time":new Date().toISOString()},"quantity":1})
             }
         }
         profile.items[req.body.rewardGraphId].attributes.reward_keys[0].unlock_keys_used += 1;
@@ -132,47 +100,27 @@ module.exports = async (req, profile) => {
     }
 
     if (StatChanged == true) {
-        profile.rvn += 1;
-        profile.commandRevision += 1;
+        profileHandler.addItem(GiftBox);
 
-        ApplyProfileChanges.push({
-            "changeType": "itemAdded",
-            "itemId": GiftID,
-            "item": profile.items[GiftID]
-        })
-
-        ApplyProfileChanges.push({
-            "changeType": "itemAttrChanged",
-            "itemId": req.body.rewardGraphId,
-            "attributeName": "reward_keys",
-            "attributeValue": profile.items[req.body.rewardGraphId].attributes.reward_keys
-        })
-
-        ApplyProfileChanges.push({
-            "changeType": "itemAttrChanged",
-            "itemId": req.body.rewardGraphId,
-            "attributeName": "reward_nodes_claimed",
-            "attributeValue": profile.items[req.body.rewardGraphId].attributes.reward_nodes_claimed
-        })
+        profileHandler.changeItemAttribute(req.body.rewardGraphId, "reward_keys", profile.items[req.body.rewardGraphId].attributes.reward_keys);
+        profileHandler.changeItemAttribute(req.body.rewardGraphId, "reward_nodes_claimed", profile.items[req.body.rewardGraphId].attributes.reward_nodes_claimed);
 
         if (memory.season == 11) {
-            profile.items.S11_GIFT_KEY.quantity -= 1;
-
-            ApplyProfileChanges.push({
-                "changeType": "itemQuantityChanged",
-                "itemId": "S11_GIFT_KEY",
-                "quantity": profile.items.S11_GIFT_KEY.quantity
-            })
+            profileHandler.changeItemQuantity("S11_GIFT_KEY", profile.items.S11_GIFT_KEY.quantity - 1);
         }
 
-        fs.writeFileSync(`./profiles/${req.query.profileId || "athena"}.json`, JSON.stringify(profile, null, 2));
+        profileHandler.saveProfile(`./profiles/${req.query.profileId || "athena"}.json`);
         if (CommonCoreChanged == true) {
-            fs.writeFileSync("./profiles/common_core.json", JSON.stringify(common_core, null, 2));
+            commonCoreHandler.saveProfile("./profiles/common_core.json");
+
+            MultiUpdate[0].profileChanges = commonCoreHandler.profileChanges;
+            MultiUpdate[0].profileRevision = common_core.rvn || 0;
+            MultiUpdate[0].profileCommandRevision = common_core.commandRevision || 0;
         }
     }
 
     return {
-        profileChanges: ApplyProfileChanges,
+        profileChanges: profileHandler.profileChanges,
         multiUpdate: MultiUpdate
     };
 };

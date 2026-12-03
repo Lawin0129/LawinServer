@@ -1,12 +1,12 @@
-const fs = require("fs");
 const functions = require("../../utils/functions");
+const Profile = require("../wrappers/profile");
 
 // Add items to StW X-Ray Llamas
 module.exports = async (req, profile) => {
     const cardpackData = require("./../../../responses/Campaign/cardPackData.json");
 
     // do not change any of these or you will end up breaking it
-    var ApplyProfileChanges = [];
+    const profileHandler = new Profile(profile);
     var StatChanged = false;
 
     var date = new Date().toISOString();
@@ -44,21 +44,9 @@ module.exports = async (req, profile) => {
                     profile.items[key].attributes.items.push(Item)
                 }
 
-                ApplyProfileChanges.push({
-                    "changeType": "itemAttrChanged",
-                    "itemId": key,
-                    "attributeName": "items",
-                    "attributeValue": profile.items[key].attributes.items
-                })
+                profileHandler.changeItemAttribute(key, "items", profile.items[key].attributes.items);
 
-                profile.items[key].attributes.expiration = new Date().toISOString().split("T")[0] + "T23:59:59.999Z";
-
-                ApplyProfileChanges.push({
-                    "changeType": "itemAttrChanged",
-                    "itemId": key,
-                    "attributeName": "expiration",
-                    "attributeValue": profile.items[key].attributes.expiration
-                })
+                profileHandler.changeItemAttribute(key, "expiration", new Date().toISOString().split("T")[0] + "T23:59:59.999Z");
 
                 StatChanged = true;
             }
@@ -66,13 +54,10 @@ module.exports = async (req, profile) => {
     }
 
     if (StatChanged == true) {
-        profile.rvn += 1;
-        profile.commandRevision += 1;
-
-        fs.writeFileSync(`./profiles/${req.query.profileId || "campaign"}.json`, JSON.stringify(profile, null, 2));
+        profileHandler.saveProfile(`./profiles/${req.query.profileId || "campaign"}.json`);
     }
 
     return {
-        profileChanges: ApplyProfileChanges
+        profileChanges: profileHandler.profileChanges
     };
 };

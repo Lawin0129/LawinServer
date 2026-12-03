@@ -3,9 +3,7 @@
 
   ### LawinServer is a private server that supports all Fortnite versions!
   in development since [October 2019](https://www.youtube.com/watch?v=t1MTVy7AUaM)
-  
 </div>
-<br>
 
 ## Credits
 | Name | Contributions |

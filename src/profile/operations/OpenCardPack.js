@@ -1,12 +1,12 @@
-const fs = require("fs");
 const functions = require("../../utils/functions");
+const Profile = require("../wrappers/profile");
 
 // Open llama STW
 module.exports = async (req, profile) => {
     const cardpackData = require("./../../../responses/Campaign/cardPackData.json");
 
     // do not change any of these or you will end up breaking it
-    var ApplyProfileChanges = [];
+    const profileHandler = new Profile(profile);
     var Notifications = [];
     var StatChanged = false;
 
@@ -24,15 +24,7 @@ module.exports = async (req, profile) => {
         if (cardpackData.choiceCardPacks.includes(profile.items[req.body.cardPackItemId].templateId)) {
             var ChosenItem = profile.items[req.body.cardPackItemId].attributes.options[req.body.selectionIdx];
             var Item = {"templateId":ChosenItem.itemType,"attributes":ChosenItem.attributes,"quantity":ChosenItem.quantity};
-            const ID = functions.MakeID();
-
-            profile.items[ID] = Item;
-
-            ApplyProfileChanges.push({
-                "changeType": "itemAdded",
-                "itemId": ID,
-                "item": Item
-            })
+            const ID = profileHandler.addItem(Item).newItemId;
 
             Notifications[0].lootGranted.items.push({
                 "itemType": Item.templateId,
@@ -43,7 +35,6 @@ module.exports = async (req, profile) => {
             })
         } else {
             for (var i = 0; i < 10; i++) {
-                const ID = functions.MakeID();
                 var ItemIDS = cardpackData.default;
                 var randomNumber = Math.floor(Math.random() * ItemIDS.length);
                 var Item = {"templateId":ItemIDS[randomNumber],"attributes":{"legacy_alterations":[],"max_level_bonus":0,"level":1,"refund_legacy_item":false,"item_seen":false,"alterations":["","","","","",""],"xp":0,"refundable":false,"alteration_base_rarities":[],"favorite":false},"quantity":1};
@@ -68,14 +59,8 @@ module.exports = async (req, profile) => {
                     Item = CPItem;
                 }
     
-                profile.items[ID] = Item;
-    
-                ApplyProfileChanges.push({
-                    "changeType": "itemAdded",
-                    "itemId": ID,
-                    "item": Item
-                })
-    
+                const ID = profileHandler.addItem(Item).newItemId;
+
                 Notifications[0].lootGranted.items.push({
                     "itemType": ItemIDS[randomNumber],
                     "itemGuid": ID,
@@ -87,36 +72,22 @@ module.exports = async (req, profile) => {
         }
 
         if (profile.items[req.body.cardPackItemId].quantity <= 1) {
-            delete profile.items[req.body.cardPackItemId]
-
-            ApplyProfileChanges.push({
-                "changeType": "itemRemoved",
-                "itemId": req.body.cardPackItemId
-            })
+            profileHandler.removeItem(req.body.cardPackItemId);
         }
 
         try {
-            profile.items[req.body.cardPackItemId].quantity -= 1;
-
-            ApplyProfileChanges.push({
-                "changeType": "itemQuantityChanged",
-                "itemId": req.body.cardPackItemId,
-                "quantity": profile.items[req.body.cardPackItemId].quantity
-            })
+            profileHandler.changeItemQuantity(req.body.cardPackItemId, profile.items[req.body.cardPackItemId].quantity - 1);
         } catch (err) {}
 
         StatChanged = true;
     }
 
     if (StatChanged == true) {
-        profile.rvn += 1;
-        profile.commandRevision += 1;
-
-        fs.writeFileSync(`./profiles/${req.query.profileId || "campaign"}.json`, JSON.stringify(profile, null, 2));
+        profileHandler.saveProfile(`./profiles/${req.query.profileId || "campaign"}.json`);
     }
 
     return {
-        profileChanges: ApplyProfileChanges,
+        profileChanges: profileHandler.profileChanges,
         notifications: Notifications
     };
 };

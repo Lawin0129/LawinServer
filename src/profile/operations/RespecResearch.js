@@ -1,9 +1,9 @@
-const fs = require("fs");
+const Profile = require("../wrappers/profile");
 
 // Reset research levels STW
 module.exports = async (req, profile) => {
     // do not change any of these or you will end up breaking it
-    var ApplyProfileChanges = [];
+    const profileHandler = new Profile(profile);
     var StatChanged = false;
 
     if (profile.stats.attributes.research_levels) {
@@ -11,24 +11,16 @@ module.exports = async (req, profile) => {
         profile.stats.attributes.research_levels.fortitude = 0;
         profile.stats.attributes.research_levels.offense = 0;
         profile.stats.attributes.research_levels.resistance = 0;
+        profileHandler.changeStat("research_levels", profile.stats.attributes.research_levels);
 
         StatChanged = true;
     }
 
     if (StatChanged == true) {
-        profile.rvn += 1;
-        profile.commandRevision += 1;
-
-        ApplyProfileChanges.push({
-            "changeType": "statModified",
-            "name": "research_levels",
-            "value": profile.stats.attributes.research_levels
-        })
-
-        fs.writeFileSync(`./profiles/${req.query.profileId || "campaign"}.json`, JSON.stringify(profile, null, 2));
+        profileHandler.saveProfile(`./profiles/${req.query.profileId || "campaign"}.json`);
     }
 
     return {
-        profileChanges: ApplyProfileChanges
+        profileChanges: profileHandler.profileChanges
     };
 };

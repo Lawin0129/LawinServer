@@ -1,12 +1,11 @@
-const fs = require("fs");
-const functions = require("../../utils/functions");
+const Profile = require("../wrappers/profile");
 
 // Collect a finished expedition STW
 module.exports = async (req, profile) => {
     var expeditionData = require("./../../../responses/Campaign/expeditionData.json");
 
     // do not change any of these or you will end up breaking it
-    var ApplyProfileChanges = [];
+    const profileHandler = new Profile(profile);
     var MultiUpdate = [];
     var Notifications = [];
     var OtherProfiles = [];
@@ -30,7 +29,7 @@ module.exports = async (req, profile) => {
             // If so, then grant the rewards
             for (var i = 0; i < expeditionData.rewards.length; i++) {
                 var randomNumber = Math.floor(Math.random() * expeditionData.rewards[i].length);
-                var ID = functions.MakeID();
+                var ID;
                 var templateId = expeditionData.rewards[i][randomNumber].templateId;
                 var itemProfile = expeditionData.rewards[i][randomNumber].itemProfile;
 
@@ -51,20 +50,8 @@ module.exports = async (req, profile) => {
                     "quantity": quantity
                 }
 
-                Notifications[0].expeditionRewards.push({
-                    "itemType": templateId,
-                    "itemGuid": ID,
-                    "itemProfile": itemProfile,
-                    "quantity": quantity
-                })
-
                 if (itemProfile == req.query.profileId) {
-                    profile.items[ID] = Item;
-                    ApplyProfileChanges.push({
-                        "changeType": "itemAdded",
-                        "itemId": ID,
-                        "item": Item
-                    })
+                    ID = profileHandler.addItem(Item).newItemId;
                 } else {
                     var k = -1; // index of item profile in MultiUpdate
                     for (var x = 0; x < MultiUpdate.length; x++) {
@@ -73,24 +60,26 @@ module.exports = async (req, profile) => {
                         }
                     }
                     if (k == -1) {
-                        OtherProfiles.push(require(`./../../../profiles/${itemProfile}.json`))
+                        OtherProfiles.push(new Profile(require(`./../../../profiles/${itemProfile}.json`)))
                         k = MultiUpdate.length;
                         MultiUpdate.push({
-                            "profileRevision": OtherProfiles[k].rvn || 0,
-                            "profileId": OtherProfiles[k].profileId,
-                            "profileChangesBaseRevision": OtherProfiles[k].rvn || 0,
+                            "profileRevision": OtherProfiles[k].profile.rvn || 0,
+                            "profileId": OtherProfiles[k].profile.profileId,
+                            "profileChangesBaseRevision": OtherProfiles[k].profile.rvn || 0,
                             "profileChanges": [],
-                            "profileCommandRevision": OtherProfiles[k].commandRevision || 0,
+                            "profileCommandRevision": OtherProfiles[k].profile.commandRevision || 0,
                         })
                     }
 
-                    OtherProfiles[k].items[ID] = Item;
-                    MultiUpdate[k].profileChanges.push({
-                        "changeType": "itemAdded",
-                        "itemId": ID,
-                        "item": Item
-                    })
+                    ID = OtherProfiles[k].addItem(Item).newItemId;
                 }
+
+                Notifications[0].expeditionRewards.push({
+                    "itemType": templateId,
+                    "itemGuid": ID,
+                    "itemProfile": itemProfile,
+                    "quantity": quantity
+                })
             }
         }
 
@@ -98,31 +87,15 @@ module.exports = async (req, profile) => {
         for (var item2 in profile.items) { // Remove the squad ids and slots from heroes
             if (profile.items[item2].attributes.hasOwnProperty("squad_id")) {
                 if (profile.items[item2].attributes.squad_id == squad_id) {
-                    profile.items[item2].attributes.squad_id = "";
-                    profile.items[item2].attributes.squad_slot_idx = -1;
-                    ApplyProfileChanges.push({
-                        "changeType": "itemAttrChanged",
-                        "itemId": item2,
-                        "attributeName": "squad_id",
-                        "attributeValue": profile.items[item2].attributes.squad_id
-                    })
-                    ApplyProfileChanges.push({
-                        "changeType": "itemAttrChanged",
-                        "itemId": item2,
-                        "attributeName": "squad_slot_idx",
-                        "attributeValue": profile.items[item2].attributes.squad_slot_idx
-                    })
+                    profileHandler.changeItemAttribute(item2, "squad_id", "");
+                    profileHandler.changeItemAttribute(item2, "squad_slot_idx", -1);
                 }
             }
         }
 
         // Make a new expedition to replace the finished one
         var slot = profile.items[req.body.expeditionId].attributes.expedition_slot_id;
-        delete profile.items[req.body.expeditionId]
-        ApplyProfileChanges.push({
-            "changeType": "itemRemoved",
-            "itemId": req.body.expeditionId
-        })
+        profileHandler.removeItem(req.body.expeditionId);
 
         // 5% (could be different) chance of making a rare expedition
         var ExpeditionsToChoose = expeditionData.slots[slot];
@@ -133,7 +106,6 @@ module.exports = async (req, profile) => {
         }
 
         var randomNumber = Math.floor(Math.random() * ExpeditionsToChoose.length);
-        var ID = functions.MakeID();
         var templateId = ExpeditionsToChoose[randomNumber];
 
         var endDate = new Date(date);
@@ -161,36 +133,25 @@ module.exports = async (req, profile) => {
             }
         }
 
-        profile.items[ID] = Item;
-
-        ApplyProfileChanges.push({
-            "changeType": "itemAdded",
-            "itemId": ID,
-            "item": Item
-        })
+        profileHandler.addItem(Item);
 
         StatChanged = true;
     }
 
     if (StatChanged == true) {
-        profile.rvn += 1;
-        profile.commandRevision += 1;
-
-        fs.writeFileSync(`./profiles/${req.query.profileId || "campaign"}.json`, JSON.stringify(profile, null, 2));
+        profileHandler.saveProfile(`./profiles/${req.query.profileId || "campaign"}.json`);
 
         for (var i = 0; i < OtherProfiles.length; i++) {
-            OtherProfiles[i].rvn += 1;
-            OtherProfiles[i].commandRevision += 1;
+            OtherProfiles[i].saveProfile(`./profiles/${OtherProfiles[i].profile.profileId || "campaign"}.json`);
 
-            MultiUpdate[i].profileRevision += 1;
-            MultiUpdate[i].profileCommandRevision += 1;
-
-            fs.writeFileSync(`./profiles/${OtherProfiles[i].profileId || "campaign"}.json`, JSON.stringify(OtherProfiles[i], null, 2));
+            MultiUpdate[i].profileChanges = OtherProfiles[i].profileChanges;
+            MultiUpdate[i].profileRevision = OtherProfiles[i].profile.rvn || 0;
+            MultiUpdate[i].profileCommandRevision = OtherProfiles[i].profile.commandRevision || 0;
         }
     }
 
     return {
-        profileChanges: ApplyProfileChanges,
+        profileChanges: profileHandler.profileChanges,
         notifications: Notifications,
         multiUpdate: MultiUpdate
     };

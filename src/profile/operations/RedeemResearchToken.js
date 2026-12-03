@@ -1,5 +1,5 @@
-const fs = require("fs");
 const functions = require("../../utils/functions");
+const Profile = require("../wrappers/profile");
 
 // Research a weapon from mission into a schematic STW
 module.exports = async (req, profile) => {
@@ -7,12 +7,11 @@ module.exports = async (req, profile) => {
 
 
     // do not change any of these or you will end up breaking it
-    var ApplyProfileChanges = [];
+    const profileHandler = new Profile(profile);
     var StatChanged = false;
 
     if (req.body.index !== undefined) {
         var ResearchTokenID;
-        const ItemID = functions.MakeID();
 
         for (var key in profile.items) {
             if (profile.items[key].templateId.toLowerCase() == "token:campaignresearchtoken") {
@@ -53,31 +52,19 @@ module.exports = async (req, profile) => {
                 Item.templateId = `Schematic:SID_Launcher_Grenade_Winter_${Item.templateId.substring(37)}`;
             }
 
-            profile.items[ItemID] = Item;
-            ApplyProfileChanges.push({
-                "changeType": "itemAdded",
-                "itemId": ItemID,
-                "item": profile.items[ItemID]
-            });
+            profileHandler.addItem(Item);
 
-            delete profile.items[ResearchTokenID];
-            ApplyProfileChanges.push({
-                "changeType": "itemRemoved",
-                "itemId": ResearchTokenID
-            })
+            profileHandler.removeItem(ResearchTokenID);
 
             StatChanged = true;
         }
     }
 
     if (StatChanged == true) {
-        profile.rvn += 1;
-        profile.commandRevision += 1;
-
-        fs.writeFileSync(`./profiles/${req.query.profileId || "campaign"}.json`, JSON.stringify(profile, null, 2));
+        profileHandler.saveProfile(`./profiles/${req.query.profileId || "campaign"}.json`);
     }
 
     return {
-        profileChanges: ApplyProfileChanges
+        profileChanges: profileHandler.profileChanges
     };
 };

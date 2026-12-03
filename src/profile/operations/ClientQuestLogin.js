@@ -3,6 +3,7 @@ const path = require("path");
 const iniparser = require("ini");
 const config = iniparser.parse(fs.readFileSync(path.join(__dirname, "..", "..", "..", "Config", "config.ini")).toString());
 const functions = require("../../utils/functions");
+const Profile = require("../wrappers/profile");
 
 // Check for new quests
 module.exports = async (req, profile) => {
@@ -11,7 +12,7 @@ module.exports = async (req, profile) => {
     const memory = functions.GetVersionInfo(req);
 
     // do not change any of these or you will end up breaking it
-    var ApplyProfileChanges = [];
+    const profileHandler = new Profile(profile);
     var StatChanged = false;
 
     var QuestCount = 0;
@@ -59,7 +60,6 @@ module.exports = async (req, profile) => {
                         continue;
                     }
 
-                    var ItemID = functions.MakeID();
                     var Item = {
                         "templateId": QuestsToGrant[i],
                         "attributes": {
@@ -72,12 +72,7 @@ module.exports = async (req, profile) => {
                         },
                         "quantity": 1
                     }
-                    profile.items[ItemID] = Item
-                    ApplyProfileChanges.push({
-                        "changeType": "itemAdded",
-                        "itemId": ItemID,
-                        "item": Item
-                    })
+                    profileHandler.addItem(Item);
                     StatChanged = true;
                 }
             }
@@ -115,7 +110,6 @@ module.exports = async (req, profile) => {
         }
 
         if (QuestCount < 3 && ShouldGiveQuest == true) {
-            const NewQuestID = functions.MakeID();
             var randomNumber = Math.floor(Math.random() * DailyQuestIDS.length);
 
             for (var key in profile.items) {
@@ -124,7 +118,7 @@ module.exports = async (req, profile) => {
                 }
             }
 
-            profile.items[NewQuestID] = {
+            const NewQuestID = profileHandler.addItem({
                 "templateId": DailyQuestIDS[randomNumber].templateId,
                 "attributes": {
                     "creation_time": new Date().toISOString(),
@@ -139,25 +133,14 @@ module.exports = async (req, profile) => {
                     "favorite": false
                 },
                 "quantity": 1
-            };
+            }).newItemId;
 
             for (var i in DailyQuestIDS[randomNumber].objectives) {
                 profile.items[NewQuestID].attributes[`completion_${DailyQuestIDS[randomNumber].objectives[i].toLowerCase()}`] = 0
             }
 
             profile.stats.attributes.quest_manager.dailyLoginInterval = new Date().toISOString();
-
-            ApplyProfileChanges.push({
-                "changeType": "itemAdded",
-                "itemId": NewQuestID,
-                "item": profile.items[NewQuestID]
-            })
-
-            ApplyProfileChanges.push({
-                "changeType": "statModified",
-                "name": "quest_manager",
-                "value": profile.stats.attributes.quest_manager
-            })
+            profileHandler.changeStat("quest_manager", profile.stats.attributes.quest_manager);
 
             StatChanged = true;
         }
@@ -166,12 +149,7 @@ module.exports = async (req, profile) => {
     for (var key in profile.items) {
         if (key.startsWith("QS") && Number.isInteger(Number(key[2])) && Number.isInteger(Number(key[3])) && key[4] === "-") {
             if (!key.startsWith(`QS${SeasonPrefix}-`)) {
-                delete profile.items[key];
-
-                ApplyProfileChanges.push({
-                    "changeType": "itemRemoved",
-                    "itemId": key
-                })
+                profileHandler.removeItem(key);
 
                 StatChanged = true;
             }
@@ -184,15 +162,12 @@ module.exports = async (req, profile) => {
         if (req.query.profileId == "athena") {
             for (var ChallengeBundleScheduleID in SeasonQuestIDS.ChallengeBundleSchedules) {
                 if (profile.items.hasOwnProperty(ChallengeBundleScheduleID)) {
-                    ApplyProfileChanges.push({
-                        "changeType": "itemRemoved",
-                        "itemId": ChallengeBundleScheduleID
-                    })
+                    profileHandler.removeItem(ChallengeBundleScheduleID);
                 }
 
                 var ChallengeBundleSchedule = SeasonQuestIDS.ChallengeBundleSchedules[ChallengeBundleScheduleID];
 
-                profile.items[ChallengeBundleScheduleID] = {
+                profileHandler.addItem({
                     "templateId": ChallengeBundleSchedule.templateId,
                     "attributes": {
                         "unlock_epoch": new Date().toISOString(),
@@ -204,23 +179,14 @@ module.exports = async (req, profile) => {
                         "granted_bundles": ChallengeBundleSchedule.granted_bundles
                     },
                     "quantity": 1
-                }
-
-                ApplyProfileChanges.push({
-                    "changeType": "itemAdded",
-                    "itemId": ChallengeBundleScheduleID,
-                    "item": profile.items[ChallengeBundleScheduleID]
-                })
+                }, ChallengeBundleScheduleID);
 
                 StatChanged = true;
             }
 
             for (var ChallengeBundleID in SeasonQuestIDS.ChallengeBundles) {
                 if (profile.items.hasOwnProperty(ChallengeBundleID)) {
-                    ApplyProfileChanges.push({
-                        "changeType": "itemRemoved",
-                        "itemId": ChallengeBundleID
-                    })
+                    profileHandler.removeItem(ChallengeBundleID);
                 }
 
                 var ChallengeBundle = SeasonQuestIDS.ChallengeBundles[ChallengeBundleID];
@@ -229,7 +195,7 @@ module.exports = async (req, profile) => {
                     ChallengeBundle.grantedquestinstanceids = ChallengeBundle.grantedquestinstanceids.concat(ChallengeBundle.questStages);
                 }
 
-                profile.items[ChallengeBundleID] = {
+                profileHandler.addItem({
                     "templateId": ChallengeBundle.templateId,
                     "attributes": {
                         "has_unlock_by_completion": false,
@@ -246,7 +212,7 @@ module.exports = async (req, profile) => {
                         "favorite": false
                     },
                     "quantity": 1
-                }
+                }, ChallengeBundleID);
 
                 QuestsToAdd = QuestsToAdd.concat(ChallengeBundle.grantedquestinstanceids);
                 profile.items[ChallengeBundleID].attributes.num_granted_bundle_quests = ChallengeBundle.grantedquestinstanceids.length;
@@ -260,12 +226,6 @@ module.exports = async (req, profile) => {
                     }
                 }
 
-                ApplyProfileChanges.push({
-                    "changeType": "itemAdded",
-                    "itemId": ChallengeBundleID,
-                    "item": profile.items[ChallengeBundleID]
-                })
-
                 StatChanged = true;
             }
         } else { // For STW just get all the Quests available due to no ChallengeBundles
@@ -278,13 +238,10 @@ module.exports = async (req, profile) => {
             var Quest = SeasonQuestIDS.Quests[QuestID];
 
             if (profile.items.hasOwnProperty(QuestID)) {
-                ApplyProfileChanges.push({
-                    "changeType": "itemRemoved",
-                    "itemId": QuestID
-                })
+                profileHandler.removeItem(QuestID);
             }
 
-            profile.items[QuestID] = {
+            profileHandler.addItem({
                 "templateId": Quest.templateId,
                 "attributes": {
                     "creation_time": new Date().toISOString(),
@@ -300,7 +257,7 @@ module.exports = async (req, profile) => {
                     "favorite": false
                 },
                 "quantity": 1
-            }
+            }, QuestID);
 
             if (config.Profile.bCompletedSeasonalQuests == true) {
                 profile.items[QuestID].attributes.quest_state = "Claimed";
@@ -327,12 +284,6 @@ module.exports = async (req, profile) => {
                 }
             }
 
-            ApplyProfileChanges.push({
-                "changeType": "itemAdded",
-                "itemId": QuestID,
-                "item": profile.items[QuestID]
-            })
-
             StatChanged = true;
         }
 
@@ -345,18 +296,11 @@ module.exports = async (req, profile) => {
     if (memory.season >= 41) {
         for (var key in profile.items) {
             if (profile.items[key].templateId.toLowerCase().startsWith("athenaseason:")) {
-                delete profile.items[key];
-
-                ApplyProfileChanges.push({
-                    "changeType": "itemRemoved",
-                    "itemId": key
-                })
+                profileHandler.removeItem(key);
             }
         }
 
-        const ID = functions.MakeID();
-
-        profile.items[ID] = {
+        profileHandler.addItem({
             "templateId": `AthenaSeason:athenaseason${memory.season}`,
             "attributes": {
                 "level": 100,
@@ -365,25 +309,16 @@ module.exports = async (req, profile) => {
                 "purchase_context": "None"
             },
             "quantity": 1
-        }
-
-        ApplyProfileChanges.push({
-            "changeType": "itemAdded",
-            "itemId": ID,
-            "item": profile.items[ID]
-        })
+        });
 
         StatChanged = true;
     }
 
     if (StatChanged == true) {
-        profile.rvn += 1;
-        profile.commandRevision += 1;
-
-        fs.writeFileSync(`./profiles/${req.query.profileId || "athena"}.json`, JSON.stringify(profile, null, 2));
+        profileHandler.saveProfile(`./profiles/${req.query.profileId || "athena"}.json`);
     }
 
     return {
-        profileChanges: ApplyProfileChanges
+        profileChanges: profileHandler.profileChanges
     };
 };
