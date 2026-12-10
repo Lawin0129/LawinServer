@@ -105,7 +105,7 @@ express.get("/launcher/api/public/assets/*", async (req, res) => {
 express.get("/Builds/Fortnite/Content/CloudDir/*.manifest", async (req, res) => {
     res.set("Content-Type", "application/octet-stream")
 
-    const manifest = fs.readFileSync(path.join(__dirname, "..", "responses", "CloudDir", "LawinServer.manifest"));
+    const manifest = fs.readFileSync(path.join(__dirname, "..", "..", "responses", "CloudDir", "LawinServer.manifest"));
 
     res.status(200).send(manifest).end();
 })
@@ -113,13 +113,13 @@ express.get("/Builds/Fortnite/Content/CloudDir/*.manifest", async (req, res) => 
 express.get("/Builds/Fortnite/Content/CloudDir/*.chunk", async (req, res) => {
     res.set("Content-Type", "application/octet-stream")
 
-    const chunk = fs.readFileSync(path.join(__dirname, "..", "responses", "CloudDir", "LawinServer.chunk"));
+    const chunk = fs.readFileSync(path.join(__dirname, "..", "..", "responses", "CloudDir", "LawinServer.chunk"));
 
     res.status(200).send(chunk).end();
 })
 
 express.get("/Builds/Fortnite/Content/CloudDir/*.ini", async (req, res) => {
-    const ini = fs.readFileSync(path.join(__dirname, "..", "responses", "CloudDir", "Full.ini"));
+    const ini = fs.readFileSync(path.join(__dirname, "..", "..", "responses", "CloudDir", "Full.ini"));
 
     res.status(200).send(ini).end();
 })
@@ -219,7 +219,7 @@ express.get("/fortnite/api/game/v2/enabled_features", async (req, res) => {
 // Sidekicks' icons
 express.get("/v1/item/*", async (req, res) => {
     res.set("Content-Type", "image/png");
-    const lawinpfp = fs.readFileSync(path.join(__dirname, "..", "public", "images", "lawinpfp.png"));
+    const lawinpfp = fs.readFileSync(path.join(__dirname, "..", "..", "public", "images", "lawinpfp.png"));
     res.send(lawinpfp);
 })
 

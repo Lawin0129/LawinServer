@@ -90,7 +90,7 @@ import Fiddler;
 class Handlers
 {
     static function OnBeforeRequest(oSession: Session) {
-        if (oSession.hostname.Contains("epic") && !oSession.fullUrl.Contains("/v1/item/"))
+        if (oSession.hostname.Contains(".epicgames.") && !oSession.fullUrl.Contains("/v1/item/"))
         {
             if (oSession.HTTPMethodIs("CONNECT"))
             {
