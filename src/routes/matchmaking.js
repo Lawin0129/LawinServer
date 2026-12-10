@@ -6,13 +6,15 @@ const iniparser = require("ini");
 const config = iniparser.parse(fs.readFileSync(path.join(__dirname, "..", "..", "Config", "config.ini")).toString());
 const functions = require("./../utils/functions");
 
+let currentbuildUniqueId;
+
 express.get("/fortnite/api/matchmaking/session/findPlayer/*", async (req, res) => {
     res.status(200);
     res.end();
 })
 
 express.get("/fortnite/api/game/v2/matchmakingservice/ticket/player/*", async (req, res) => {
-    res.cookie("currentbuildUniqueId", req.query.bucketId.split(":")[0]);
+    currentbuildUniqueId = req.query.bucketId.split(":")[0];
 
     res.json({
         "serviceUrl": "ws://127.0.0.1",
@@ -69,7 +71,7 @@ express.get("/fortnite/api/matchmaking/session/:session_id", async (req, res) =>
         "usesPresence": false,
         "allowJoinViaPresence": true,
         "allowJoinViaPresenceFriendsOnly": false,
-        "buildUniqueId": req.cookies.currentbuildUniqueId || "0", // buildUniqueId is different for every build, this uses the netver of the version you're currently using
+        "buildUniqueId": currentbuildUniqueId || "0", // buildUniqueId is different for every build, this uses the netver of the version you're currently using
         "lastUpdated": new Date().toISOString(),
         "started": false
       })

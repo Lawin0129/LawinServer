@@ -4,14 +4,12 @@
   "description": "A fortnite backend which supports both BR and STW for every single fortnite build.",
   "main": "index.js",
   "dependencies": {
-    "cookie-parser": "^1.4.6",
-    "express": "^4.22.1",
-    "ini": "^2.0.0",
-    "path": "^0.12.7",
-    "uuid": "^8.3.2",
-    "ws": "^8.20.0",
-    "xml-parser": "^1.2.1",
-    "xmlbuilder": "^15.1.1"
+    "express": "4.22.3",
+    "ini": "7.0.0",
+    "uuid": "11.1.1",
+    "ws": "8.23.1",
+    "xml-parser": "1.2.1",
+    "xmlbuilder": "15.1.1"
   },
   "scripts": {
     "start": "node index.js",

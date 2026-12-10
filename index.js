@@ -2,12 +2,10 @@ const Express = require("express");
 const express = Express();
 const fs = require("fs");
 const path = require("path");
-const cookieParser = require("cookie-parser");
 
 express.use(Express.json());
 express.use(Express.urlencoded({ extended: true }));
 express.use(Express.static('public'));
-express.use(cookieParser());
 
 fs.readdirSync(path.join(__dirname, "src", "routes")).forEach((fileName) => {
     if (fileName.endsWith(".js")) {
