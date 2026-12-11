@@ -3,6 +3,7 @@ const express = Express.Router();
 const fs = require("fs");
 const path = require("path");
 const functions = require("./../utils/functions");
+const requests = require("./../utils/requests");
 
 express.get("/clearitemsforshop", async (req, res) => {
     res.set("Content-Type", "text/plain");
@@ -103,26 +104,49 @@ express.get("/launcher/api/public/assets/*", async (req, res) => {
 })
 
 express.get("/Builds/Fortnite/Content/CloudDir/*.manifest", async (req, res) => {
-    res.set("Content-Type", "application/octet-stream")
+    let manifestData;
 
-    const manifest = fs.readFileSync(path.join(__dirname, "..", "..", "responses", "CloudDir", "LawinServer.manifest"));
+    try {
+        const manifestReq = await requests.downloadFromEpic(req.url);
 
-    res.status(200).send(manifest).end();
-})
+        manifestData = manifestReq.data;
+    } catch {
+        manifestData = fs.readFileSync(path.join(__dirname, "..", "..", "responses", "CloudDir", "LawinServer.manifest"));
+    }
+
+    res.send(manifestData);
+});
 
 express.get("/Builds/Fortnite/Content/CloudDir/*.chunk", async (req, res) => {
-    res.set("Content-Type", "application/octet-stream")
+    res.set("Content-Type", "application/octet-stream");
 
-    const chunk = fs.readFileSync(path.join(__dirname, "..", "..", "responses", "CloudDir", "LawinServer.chunk"));
+    let manifestData;
 
-    res.status(200).send(chunk).end();
-})
+    try {
+        const manifestReq = await requests.downloadFromEpic(req.url);
+
+        manifestData = manifestReq.data;
+    } catch {
+        manifestData = fs.readFileSync(path.join(__dirname, "..", "..", "responses", "CloudDir", "LawinServer.chunk"));
+    }
+
+    res.send(manifestData);
+});
 
 express.get("/Builds/Fortnite/Content/CloudDir/*.ini", async (req, res) => {
-    const ini = fs.readFileSync(path.join(__dirname, "..", "..", "responses", "CloudDir", "Full.ini"));
+    res.set("Content-Type", "application/octet-stream");
+    let iniData;
 
-    res.status(200).send(ini).end();
-})
+    try {
+        const iniReq = await requests.downloadFromEpic(req.url);
+
+        iniData = iniReq.data;
+    } catch {
+        iniData = fs.readFileSync(path.join(__dirname, "..", "..", "responses", "CloudDir", "Full.ini"));
+    }
+
+    res.send(iniData);
+});
 
 express.post("/fortnite/api/game/v2/grant_access/*", async (req, res) => {
     res.json({});
@@ -216,12 +240,60 @@ express.get("/fortnite/api/game/v2/enabled_features", async (req, res) => {
     res.json([])
 })
 
-// Sidekicks' icons
 express.get("/v1/item/*", async (req, res) => {
     res.set("Content-Type", "image/png");
-    const lawinpfp = fs.readFileSync(path.join(__dirname, "..", "..", "public", "images", "lawinpfp.png"));
-    res.send(lawinpfp);
-})
+    
+    let publicImagesPath = path.join(__dirname, "..", "..", "public", "images");
+    let cachePath = path.join(__dirname, "..", "..", "cache");
+    
+    let itemPic;
+    let savePic = true;
+    
+    let d = `${req.query.d || ""}`;
+    let decoded = Buffer.from(d, "base64").toString().split("/");
+    let itemId = (decoded[2] || "").split(":")[1] || "";
+    let itemPicType = decoded[3] || "";
+    let itemPicPath = path.join(cachePath, `${itemId}_${itemPicType}.png`);
+    
+    const readImageCache = () => {
+        if (fs.existsSync(itemPicPath)) {
+            itemPic = fs.readFileSync(itemPicPath);
+            savePic = false;
+        }
+    }
+    
+    readImageCache();
+    
+    if (!itemPic) {
+        try {
+            const itemPicReq = await requests.getFromEpicCosmo(req.url);
+            
+            itemPic = itemPicReq.data;
+        } catch {
+            try {
+                itemPicType = "preview_image";
+                itemPicPath = path.join(cachePath, `${itemId}_${itemPicType}.png`);
+                readImageCache();
+                
+                if (!itemPic) {
+                    let itemPicReq = await requests.getFromFortniteApi(`/images/cosmetics/br/${itemId.toLowerCase()}/icon.png`)
+                    itemPic = itemPicReq.data;
+                }
+            } catch {
+                itemPic = fs.readFileSync(path.join(publicImagesPath, "lawinpfp.png"));
+                savePic = false;
+            }
+        }
+    }
+    
+    if (savePic) {
+        if (!fs.existsSync(cachePath)) fs.mkdirSync(cachePath);
+        
+        fs.writeFileSync(itemPicPath, itemPic);
+    }
+    
+    res.send(itemPic);
+});
 
 express.get("/api/v1/events/Fortnite/download/:accountId", async (req, res) => {
     const memory = functions.GetVersionInfo(req);

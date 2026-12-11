@@ -3,8 +3,8 @@ const express = Express();
 const fs = require("fs");
 const path = require("path");
 
-express.use(Express.json());
-express.use(Express.urlencoded({ extended: true }));
+express.use(Express.json({ limit: "5mb" }));
+express.use(Express.urlencoded({ limit: "5mb", extended: true }));
 express.use(Express.static('public'));
 
 fs.readdirSync(path.join(__dirname, "src", "routes")).forEach((fileName) => {
