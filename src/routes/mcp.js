@@ -623,17 +623,23 @@ express.post("/fortnite/api/game/v2/profile/*/client/:operation", async (req, re
     const profileId = operation?.profileId || req.query.profileId || "athena";
     const profile = require(`./../../profiles/${profileId}.json`);
 
+    const memory = functions.GetVersionInfo(req);
+
     // 15/10/2021: do not change any of these or you will end up breaking it
-    let BaseRevision = profile.rvn || 0;
-    let QueryRevision = req.query.rvn || -1;
+    let baseRvn = profile.rvn || 0;
+    let baseRevisionCompare = baseRvn;
+    let queryRevision = req.query.rvn || -1;
+
+    if (memory.build >= 12.20) {
+        baseRevisionCompare = profile.commandRevision || 0;
+    }
 
     let operationResult = {};
     if (operation) operationResult = await operation(req, profile);
 
     let ApplyProfileChanges = operationResult.profileChanges || [];
 
-    // 15/10/2021: this doesn't work properly on version v12.20 and above but whatever
-    if (QueryRevision != BaseRevision) {
+    if (queryRevision != baseRevisionCompare) {
         ApplyProfileChanges = [{
             "changeType": "fullProfileUpdate",
             "profile": profile
@@ -643,7 +649,7 @@ express.post("/fortnite/api/game/v2/profile/*/client/:operation", async (req, re
     res.json({
         "profileRevision": profile.rvn || 0,
         "profileId": profileId,
-        "profileChangesBaseRevision": BaseRevision,
+        "profileChangesBaseRevision": baseRvn,
         "profileChanges": ApplyProfileChanges,
         "notifications": operationResult.notifications || [],
         "profileCommandRevision": profile.commandRevision || 0,
