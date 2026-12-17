@@ -80,5 +80,21 @@
     "ERG.Node.A.12": ["SparksBass:sparks_frostiron_bass"],
     "ERG.Node.B.1": ["AthenaDance:spray_winterfest", "AthenaDance:spray_winterfest2"],
     "ERG.Node.A.13": ["AthenaGlider:glider_rumplewisp"]
+  },
+  "Season44": {
+    "ERG.Node.A.1": ["AthenaCharacter:character_patientbengal"],
+    "ERG.Node.A.2": ["AthenaCharacter:character_foggysnug"],
+    "ERG.Node.A.3": ["MagpieEntitlementReward:magpiereward_snowman_sprite"],
+    "ERG.Node.A.4": ["AthenaBackpack:backpack_garlandbouquet"],
+    "ERG.Node.A.5": ["AthenaBackpack:backpack_garlandleaves"],
+    "ERG.Node.A.6": ["AthenaPickaxe:pickaxe_garlandbouquet"],
+    "ERG.Node.A.7": ["AthenaPickaxe:pickaxe_garlandleaves"],
+    "ERG.Node.A.8": ["AthenaGlider:glider_holidayllama", "MagpieEntitlementReward:magpiereward_morningbell_runsavergizmo_s44"],
+    "ERG.Node.A.9": ["AthenaSkyDiveContrail:contrail_squalltunnel", "MagpieEntitlementReward:magpiereward_morningbell_runsavergizmo_s44"],
+    "ERG.Node.A.10": ["AthenaItemWrap:wrap_greenlobster", "MagpieEntitlementReward:magpiereward_morningbell_runsavergizmo_s44"],
+    "ERG.Node.A.11": ["AthenaDance:spray_s44winterfest", "MagpieEntitlementReward:magpiereward_morningbell_portablecrategizmo_s44"],
+    "ERG.Node.A.12": ["AthenaDance:spray_s44winterfest2", "MagpieEntitlementReward:magpiereward_morningbell_portablecrategizmo_s44"],
+    "ERG.Node.B.1": ["AthenaDance:emoticon_s44winterfest", "MagpieEntitlementReward:magpiereward_morningbell_portablecrategizmo_s44"],
+    "ERG.Node.A.13": ["SparksSong:sid_placeholder_1025", "AthenaDance:spray_s44winterfest3"]
   }
 }

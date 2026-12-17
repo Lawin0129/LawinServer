@@ -53,7 +53,7 @@
 
 ### Battle Royale:
 - CloudStorage and ClientSettings (Settings saving)
-- Winterfest presents opening (11.31, 19.01, 23.10, 33.11 & 39.11)
+- Winterfest presents opening (11.31, 19.01, 23.10, 33.11, 39.11 & 44.10)
 - Purchasing Item Shop items
 - Refunding cosmetics in the refund tab
 - Favoriting items
@@ -65,8 +65,8 @@
 - Radio Station in cars support*
 - Support a Creator with specific codes
 - Fully working daily challenges system (New daily challenge every day, replacing daily challenges, etc...)
-- Completed Named Locations & Landmarks discovery quests (discovered map in game & in lobby) for Chapter 2 - 6 (Can change)
-- Seasonal Quests from Season 3 up to Season 42 (Can change)
+- Completed Named Locations & Landmarks discovery quests (discovered map in game & in lobby) for Chapter 2 - 7 (Can change)
+- Seasonal Quests from Season 3 up to Season 43 (Can change)
 - Purchasable battle pass from Season 2 to Season 10 (Can change)
 - Events Tab (Tournaments)
 - Discovery Tab

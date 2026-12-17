@@ -1,7 +1,7 @@
 const functions = require("../../utils/functions");
 const Profile = require("../wrappers/profile");
 
-// Open Winterfest presents (11.31, 19.01 & 23.10)
+// Open Winterfest presents (11.31, 19.01, 23.10, 33.11, 39.11 & 44.10)
 module.exports = async (req, profile) => {
     const common_core = require("./../../../profiles/common_core.json");
     const WinterFestIDS = require("./../../../responses/Athena/winterfestRewards.json");
@@ -105,8 +105,13 @@ module.exports = async (req, profile) => {
         profileHandler.changeItemAttribute(req.body.rewardGraphId, "reward_keys", profile.items[req.body.rewardGraphId].attributes.reward_keys);
         profileHandler.changeItemAttribute(req.body.rewardGraphId, "reward_nodes_claimed", profile.items[req.body.rewardGraphId].attributes.reward_nodes_claimed);
 
-        if (memory.season == 11) {
-            profileHandler.changeItemQuantity("S11_GIFT_KEY", profile.items.S11_GIFT_KEY.quantity - 1);
+        if (memory.season === 11 || memory.season === 44) {
+            const key = `S${memory.season}_GIFT_KEY`;
+            const item = profile.items[key];
+
+            if (item && item.quantity > 0) {
+                profileHandler.changeItemQuantity(key, item.quantity - 1);
+            }
         }
 
         profileHandler.saveProfile(`./profiles/${req.query.profileId || "athena"}.json`);
