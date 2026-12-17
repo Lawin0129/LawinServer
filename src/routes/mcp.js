@@ -312,7 +312,7 @@ express.get("/api/locker/v4/:deploymentId/account/:accountId/items", async (req,
 });
 
 // Set BR Locker 5
-express.put("/api/locker/v4/:deploymentId/account/:accountId/active-loadout-group", async (req, res) => {
+express.all("/api/locker/v4/:deploymentId/account/:accountId/active-loadout-group", async (req, res) => {
     const profile = require("./../../profiles/athena.json");
     const profileHandler = new Profile(profile);
     var StatChanged = false;
